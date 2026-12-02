@@ -2,7 +2,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { CollapsibleCard } from '@/components/ui/CollapsibleCard';
 import { Champs } from '@/components/ui/Champs';
-import { ImportExcel, ListeCodes, Comptes } from '@/components/formulaires/Admin';
+import { ImportExcel, ListeCodes, Comptes, ExportDonnees } from '@/components/formulaires/Admin';
+import { TABLES_EXPORT } from '@/lib/serveur/tables-export';
 import { exigerSession } from '@/lib/serveur/session';
 import { chargerReseau, derniersChangements } from '@/lib/serveur/lecture';
 import { getDb, schema as S } from '@/lib/serveur/db';
@@ -36,11 +37,13 @@ export default async function Admin() {
         <div className="carte"><Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === s.id }))} /></div>
       </Partie>
 
-      <Partie id="donnees" surTitre="De temps en temps" titre="Faire évoluer les données" phrase="Mettre à jour beaucoup de centres d’un coup, ou ajuster les valeurs proposées dans les fiches.">
+      <Partie id="donnees" surTitre="De temps en temps" titre="Faire évoluer les données" phrase="Mettre à jour beaucoup de centres d’un coup, ajuster les valeurs proposées dans les fiches, ou sortir les données dans Excel.">
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-2">
           <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Mise à jour par fichier Excel</h3><p className="m-0">Pour modifier beaucoup de centres d’un coup. Rien n’est enregistré avant votre confirmation.</p></>} detail={<ImportExcel />} />
           <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Listes de choix</h3><p className="m-0">Les valeurs proposées dans les fiches. On ajoute, on renomme, on désactive ; on ne supprime jamais.</p></>}
             detail={<div className="flex flex-col gap-5 pt-2">{DOMAINES.map(([d, l]) => <ListeCodes key={d} domaine={d} libelle={l} codes={r.codes.filter((c) => c.domaine === d)} />)}</div>} />
+          <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Exporter les données</h3><p className="m-0">Une table ou tout le référentiel, dans un fichier Excel. Pour un tableau croisé, un envoi, une vérification.</p></>}
+            detail={<ExportDonnees tables={TABLES_EXPORT} />} />
         </ul>
       </Partie>
 

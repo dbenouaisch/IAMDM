@@ -5,6 +5,7 @@ import { Formulaire, Champ, Case, ChampMotDePasse } from './Formulaire';
 import { Dialogue } from '../ui/Dialogue';
 import { StatusBadge } from '../ui/StatusBadge';
 import * as A from '@/app/actions';
+import type { TableExport } from '@/lib/serveur/tables-export';
 
 type Apercu = Extract<Awaited<ReturnType<typeof A.previsualiserImport>>, { ok: true }>;
 
@@ -246,5 +247,36 @@ export function MonMotDePasse() {
         <Champ libelle="Nouveau mot de passe, encore une fois" nom="confirmation" type="password" requis autoComplete="new-password" />
       </div>
     </Formulaire>
+  );
+}
+
+/** Export Excel : je choisis une table (ou tout), je vois à quoi elle sert, je télécharge. Simple lien GET : fonctionne même sans JavaScript. */
+export function ExportDonnees({ tables }: { tables: TableExport[] }) {
+  const [choix, setChoix] = useState('tout');
+  const t = tables.find((x) => x.cle === choix);
+  return (
+    <div className="flex flex-col gap-5 pt-2">
+      <form action="/api/export/excel" method="get" className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1.5 font-semibold" htmlFor="export-table">Ce que je veux exporter
+          <select id="export-table" name="table" className="saisie" value={choix} onChange={(e) => setChoix(e.target.value)}>
+            <option value="tout">Tout le référentiel (un onglet par table)</option>
+            {tables.map((x) => <option key={x.cle} value={x.cle}>{x.libelle}</option>)}
+          </select>
+        </label>
+        <p className="m-0 text-ia-doux" aria-live="polite">{t ? t.role : 'Les ' + tables.length + ' tables dans un seul fichier, avec un onglet « Lisez-moi » qui explique chacune.'}</p>
+        <button className="btn-secondaire self-start">J’exporte en Excel</button>
+      </form>
+      <div className="flex flex-col gap-2">
+        <h4 className="m-0 text-[17px] font-bold">À quoi sert chaque table</h4>
+        <dl className="m-0 flex flex-col divide-y divide-ia-bord">
+          {tables.map((x) => (
+            <div key={x.cle} className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:gap-4">
+              <dt className="font-semibold sm:w-52 sm:shrink-0">{x.libelle}</dt>
+              <dd className="m-0 text-ia-doux">{x.role}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
   );
 }
