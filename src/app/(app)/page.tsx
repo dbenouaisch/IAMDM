@@ -20,27 +20,29 @@ export default async function Accueil() {
   const tri = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1]);
   return (
     <>
-      <PageHeader titre="Pilotage du réseau" phrase="La source unique et fiable des centres, sociétés et personnes du réseau. Consultez, corrigez, vérifiez." />
+      <PageHeader titre="Pilotage du réseau" phrase="La source unique et fiable des centres, sociétés et personnes du réseau. Consultez, corrigez, vérifiez."
+        chiffres={<>
+          <KpiCard label="Centres ouverts" value={ouverts.length} hint={r.boutiques.length - ouverts.length ? (r.boutiques.length - ouverts.length) + ' fermé(s)' : 'Dans tout le réseau'} />
+          <KpiCard label="Île-de-France" value={idf} hint={'dont ' + paris + ' à Paris'} />
+          <KpiCard label="Régions couvertes" value={Object.keys(regions).filter((k) => carte.regions.some((x) => x.nom === k)).length} hint="sur les 13 régions de métropole" />
+        </>} />
 
-      <section aria-labelledby="t-att" className="carte gap-4">
-        <h2 id="t-att" className="m-0 text-[22px] font-bold">Ce qui demande votre attention</h2>
+      <section aria-labelledby="t-att" className="carte gap-4 xl:flex-row xl:items-center xl:gap-6">
+        <div className="flex flex-col gap-1 xl:w-[220px] xl:flex-none">
+          <h2 id="t-att" className="m-0 text-[22px] font-bold leading-tight">Ce qui demande votre attention</h2>
+          {!!r.points.length && <span className="text-[15px] text-ia-doux">{r.points.length} point(s) au total</span>}
+        </div>
         {r.points.length ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
             {NIVEAUX.map(([n, lib, ton]) => { const p = r.points.filter((x) => x.niveau === n); return (
-              <Link key={n} href={'/a-faire?niveau=' + n} className="flex items-center gap-3.5 rounded-ia border border-ia-bord p-4 hover:bg-ia-fond">
-                <span className="min-w-[1.4em] font-titre text-[28px] font-bold text-ia-titre">{p.length}</span>
+              <Link key={n} href={'/a-faire?niveau=' + n} className="group flex items-center gap-3.5 rounded-ia border border-ia-bord p-4 transition hover:-translate-y-0.5 hover:border-ia-marine/40 hover:shadow-ia">
+                <span className="min-w-[1.4em] font-titre text-[28px] font-bold text-ia-titre tabular-nums">{p.length}</span>
                 <span className="flex flex-col items-start gap-1"><StatusBadge ton={ton}>{lib}</StatusBadge><span className="text-[15px]">{[...new Set(p.map((x) => x.titre))].slice(0, 2).join(', ') || 'Rien pour l’instant'}</span></span>
               </Link>); })}
           </div>
-        ) : <p className="m-0 font-semibold text-statut-ok-texte">Tout est à jour. Merci !</p>}
-        {!!r.points.length && <div><Link href="/a-faire" className="btn-principal">Je vois ce qu’il reste à faire</Link></div>}
+        ) : <p className="m-0 flex-1 font-semibold text-statut-ok-texte">Tout est à jour. Merci !</p>}
+        {!!r.points.length && <div className="xl:flex-none"><Link href="/a-faire" className="btn-principal">Je vois ce qu’il reste à faire</Link></div>}
       </section>
-
-      <div className="grille">
-        <KpiCard label="Centres ouverts" value={ouverts.length} hint={r.boutiques.length - ouverts.length ? (r.boutiques.length - ouverts.length) + ' fermé(s)' : 'Dans tout le réseau'} />
-        <KpiCard label="Île-de-France" value={idf} hint={'dont ' + paris + ' à Paris'} />
-        <KpiCard label="Régions couvertes" value={Object.keys(regions).filter((k) => carte.regions.some((x) => x.nom === k)).length} hint="sur les 13 régions de métropole" />
-      </div>
 
       <section aria-labelledby="t-fr" className="carte">
         <h2 id="t-fr" className="m-0 text-[22px] font-bold">Le réseau en France</h2>

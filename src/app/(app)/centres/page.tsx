@@ -19,12 +19,12 @@ export default async function Centres({ searchParams }: { searchParams: Promise<
   ];
   return (
     <>
-      <PageHeader titre="Les centres du réseau" phrase="Chaque centre, son adresse, son exploitant et son équipe. Ouvrez une fiche pour tout faire depuis un seul endroit." action={<PrimaryButton href="/centres/nouveau" fixeMobile>J’ouvre un centre</PrimaryButton>} />
-      <div className="grille">
+      <PageHeader titre="Les centres du réseau" phrase="Chaque centre, son adresse, son exploitant et son équipe. Ouvrez une fiche pour tout faire depuis un seul endroit." action={<PrimaryButton href="/centres/nouveau" fixeMobile>J’ouvre un centre</PrimaryButton>}
+        chiffres={<>
         <KpiCard label="Centres ouverts" value={ouverts.length} hint="Paris, Île-de-France et Province" />
         <KpiCard label="Fiches complètes" value={ouverts.filter((b) => r.etatCentre(b).complete).length} hint={'sur ' + ouverts.length} />
         <KpiCard label="Mode et société à compléter" value={ouverts.filter((b) => !b.modeExploitation || !b.idSociete).length} hint="Le fichier des centres ne les contient pas" />
-      </div>
+        </>} />
       <ListeInteractive cleStockage="centres" titre="Les centres du réseau" lignes={lignes} filtres={filtres} filtreInitial={sp.region ? 'region' : sp.dep ? 'dep' : sp.filtre ?? 'tous'} rechercheInitiale={sp.q ?? ''}
         placeholder="Rechercher un centre, une ville, un e-mail…"
         criteres={[{ cle: 'nom', libelle: 'Nom' }, { cle: 'ville', libelle: 'Ville' }, { cle: 'zone', libelle: 'Zone' }, { cle: 'mode', libelle: 'Mode' }, { cle: 'statut', libelle: 'Statut' }]} />

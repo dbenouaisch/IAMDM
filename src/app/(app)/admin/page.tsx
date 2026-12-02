@@ -17,12 +17,12 @@ export default async function Admin() {
   const [journal, comptes] = await Promise.all([derniersChangements(15), getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom)]);
   return (
     <>
-      <PageHeader surTitre="Administration · réservé au référent" titre="Les réglages du référentiel" phrase="Ces réglages changent rarement. Les autres utilisateurs ne voient pas cette page." recherche={false} />
-      <div className="grille">
+      <PageHeader surTitre="Administration · réservé au référent" titre="Les réglages du référentiel" phrase="Ces réglages changent rarement. Les autres utilisateurs ne voient pas cette page." recherche={false}
+        chiffres={<>
         <KpiCard label="Sauvegarde automatique" value="Chaque nuit" hint="Copie de la base, gardée 14 jours" />
         <KpiCard label="Historique" value={journal.length ? 'Complet' : 'Vide'} hint="Chaque changement est gardé" />
         <KpiCard label="Comptes actifs" value={comptes.filter((c) => c.actif).length} hint={comptes.filter((c) => c.role === 'referent').length + ' référent(s)'} />
-      </div>
+        </>} />
       <ul className="grille m-0 list-none p-0">
         <CollapsibleCard ouverte entete={<><h2 className="m-0 text-[19px] font-bold">Mise à jour par fichier Excel</h2><p className="m-0">Pour modifier beaucoup de centres d’un coup. Rien n’est enregistré avant votre confirmation.</p></>} detail={<ImportExcel />} />
         <CollapsibleCard entete={<><h2 className="m-0 text-[19px] font-bold">Listes de choix</h2><p className="m-0">Les valeurs proposées dans les fiches. On ajoute, on renomme, on désactive ; on ne supprime jamais.</p></>}

@@ -27,7 +27,7 @@ export function StickyHeader({ nom, referent, nbAFaire }: { nom: string; referen
   const actif = (h: string) => (h === '/' ? chemin === '/' : chemin.startsWith(h));
   return (
     <div className="entete-collante sticky top-0 z-30 border-b border-ia-bord bg-white/95 backdrop-blur">
-      <nav aria-label="Rubriques" className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-8">
+      <nav aria-label="Rubriques" className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-8">
         <Link href="/" className="flex min-h-11 items-center gap-2 font-titre font-bold text-ia-titre">Idéal Audition<span className="h-1.5 w-1.5 rounded-full bg-ia-orange" aria-hidden="true" /></Link>
         <button type="button" className="btn-lien ml-auto sm:hidden" aria-expanded={menu} aria-controls="menu-principal" onClick={() => setMenu(!menu)}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={menu ? 'M5 5l10 10M15 5L5 15' : 'M3 6h14M3 10h14M3 14h14'} /></svg>{menu ? 'Fermer' : 'Menu'}

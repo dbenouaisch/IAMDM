@@ -12,12 +12,12 @@ export default async function Contrats() {
   const limite = dans6mois.toISOString().slice(0, 10);
   return (
     <>
-      <PageHeader titre="Les contrats de franchise" phrase="Quelle société exploite quel centre, et depuis quand. Un centre en franchise a un seul contrat en cours." />
-      <div className="grille">
+      <PageHeader titre="Les contrats de franchise" phrase="Quelle société exploite quel centre, et depuis quand. Un centre en franchise a un seul contrat en cours."
+        chiffres={<>
         <KpiCard label="Contrats en cours" value={lignes.filter((l) => l.tags.includes('en_cours')).length} />
         <KpiCard label="Franchises sans contrat" value={lignes.filter((l) => l.tags.includes('sans_contrat')).length} hint="À compléter depuis la fiche du centre" />
         <KpiCard label="Fins prévues sous 6 mois" value={r.contrats.filter((c) => r.enCours(c) && c.dateFin && c.dateFin <= limite).length} />
-      </div>
+        </>} />
       <ListeInteractive cleStockage="contrats" titre="Contrats" lignes={lignes} placeholder="Rechercher un centre, une société, une référence…"
         filtres={[{ id: 'tous', libelle: 'Tous' }, { id: 'en_cours', libelle: 'En cours', tag: 'en_cours' }, { id: 'sans', libelle: 'Sans contrat', tag: 'sans_contrat' }, { id: 'a_venir', libelle: 'À venir', tag: 'a_venir' }, { id: 'termine', libelle: 'Terminés', tag: 'termine' }]}
         criteres={[{ cle: 'nom', libelle: 'Centre' }, { cle: 'societe', libelle: 'Société' }, { cle: 'debut', libelle: 'Début' }, { cle: 'statut', libelle: 'État' }]} />
