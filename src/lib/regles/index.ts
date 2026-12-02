@@ -100,7 +100,7 @@ export type DonneesReseau = {
   boutiques: { id: number; codeBoutique: number; nomBoutique: string; modeExploitation: Mode | null; idSociete: number | null; statut: string; codePostal: string | null; ville: string | null; dateFin: string | null }[];
   societes: { id: number; code: number; raisonSociale: string; typeSociete: TypeSociete; siren: string | null; statut: string }[];
   personnes: { id: number; matricule: number; nom: string; prenom: string; fonction: string; qualification: string | null; statut: string }[];
-  affectations: { id: number; idPersonne: number; idBoutique: number; idSocieteEmployeur: number; role: string; estPrincipal: boolean; dateDebut: string; dateFin: string | null }[];
+  affectations: { id: number; idPersonne: number; idBoutique: number | null; idSocieteEmployeur: number; role: string; estPrincipal: boolean; dateDebut: string; dateFin: string | null }[];
   contrats: { id: number; idBoutique: number; idSociete: number; dateDebut: string; dateFin: string | null }[];
 };
 const ORDRE: Niveau[] = ['ko', 'al', 'ne'];

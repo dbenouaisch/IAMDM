@@ -109,10 +109,11 @@ type DonneesAjout = Pick<DonneesGestes, 'aujourdhui' | 'personnes' | 'fonctions'
 /** Arrivée d'une personne dans une équipe. Avec `centres` (page Personnes), on choisit d'abord le centre : l'employeur s'en déduit. */
 export function AjoutEquipe({ d, retour, cache, centres }: { d: DonneesAjout; retour?: React.ReactNode; cache?: React.ReactNode; centres?: Opt[] }) {
   const [nouvelle, setNouvelle] = useState(!!centres);
+  const [auSiege, setAuSiege] = useState(false);
   return (
     <Formulaire action={A.ajouterPersonne} bouton="J’enregistre" secondaire={retour}>
       {cache}
-      {centres && <><input type="hidden" name="depuis" value="personnes" /><Champ libelle="Centre où elle travaille" nom="codeBoutique" requis options={centres} aide="Son employeur se déduit du centre." /></>}
+      {centres && <><input type="hidden" name="depuis" value="personnes" /><Champ libelle="Où elle travaille" nom="codeBoutique" requis options={[{ v: 'siege', l: 'Siège · services centraux' }, ...centres]} aide="Son employeur se déduit : le Siège, ou l’exploitant du centre." onChange={(e) => setAuSiege(e.currentTarget.value === 'siege')} /></>}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Personne">
         <button type="button" className="pastille" aria-pressed={!nouvelle} onClick={() => setNouvelle(false)}>Elle est déjà dans le référentiel</button>
         <button type="button" className="pastille" aria-pressed={nouvelle} onClick={() => setNouvelle(true)}>C’est une nouvelle personne</button>
@@ -125,10 +126,20 @@ export function AjoutEquipe({ d, retour, cache, centres }: { d: DonneesAjout; re
           <Champ libelle="E-mail" nom="email" type="email" />
         </>
       )}
-      <Champ libelle={centres ? 'Rôle dans le centre' : 'Rôle dans ce centre'} nom="role" requis options={d.roles} defaut="collaborateur" aide="Ce qu’elle fait ici (différent de son métier)." />
-      <Case libelle="C’est le gérant principal du centre" nom="estPrincipal" />
+      <Champ libelle={auSiege ? 'Rôle au Siège' : centres ? 'Rôle dans le centre' : 'Rôle dans ce centre'} nom="role" requis options={d.roles} defaut="collaborateur" aide="Ce qu’elle fait ici (différent de son métier)." />
+      {!auSiege && <Case libelle="C’est le gérant principal du centre" nom="estPrincipal" />}
       <Champ libelle="Date d’arrivée" nom="dateDebut" type="date" requis defaut={d.aujourdhui} />
-      <Auto points={['Employeur déduit : le Siège pour une succursale, la société exploitante pour une franchise', 'Gérant principal coché : rôle Gérant, l’ancien gérant principal est remplacé la veille', 'Une même personne ne peut pas être deux fois dans l’équipe sur la même période']} />
+      <Auto points={auSiege ? ['Employeur : le Siège', 'Un poste au Siège n’a pas de gérant principal', 'Une même personne ne peut pas avoir deux postes au Siège sur la même période'] : ['Employeur déduit : le Siège pour une succursale, la société exploitante pour une franchise', 'Gérant principal coché : rôle Gérant, l’ancien gérant principal est remplacé la veille', 'Une même personne ne peut pas être deux fois dans l’équipe sur la même période']} />
+    </Formulaire>
+  );
+}
+
+/** Départ d'un poste au Siège (sans centre) : depuis la fiche de la personne. Bouton discret : la fiche a déjà son bouton principal. */
+export function DepartSiege({ idAffectation, aujourdhui }: { idAffectation: number; aujourdhui: string }) {
+  return (
+    <Formulaire action={A.retirerPersonne} bouton="Elle quitte le Siège" discret className="border-t border-ia-gris pt-4">
+      <input type="hidden" name="idAffectation" value={idAffectation} />
+      <Champ libelle="Date de départ du Siège" nom="dateFin" type="date" requis defaut={aujourdhui} />
     </Formulaire>
   );
 }

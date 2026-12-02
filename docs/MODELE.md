@@ -8,7 +8,7 @@ Source fonctionnelle : documents du projet claude.ai « Afnor v2 » (`claude/mod
 | `societe` | `code` (séquence `societe_code_seq`) | Siège ou société franchisée (`type_societe` = `siege` \| `franchisee`), SIREN unique, adresse du siège social |
 | `boutique` | `code_boutique` (séquence ; reprise du N° du fichier 1–91, puis 92, 93…) | Centre : mode (`succursale` \| `franchise`), exploitant `id_societe`, adresse, CP, département, zone, région, téléphone, e-mail, fiche web |
 | `personne` | `matricule` (séquence) | Collaborateur : fonction (métier), qualification, e-mail. **Pas d'employeur** : il se déduit des affectations |
-| `affectation` | `id` | Personne ↔ centre, employeur, rôle, gérant principal, dates |
+| `affectation` | `id` | Personne ↔ centre, employeur, rôle, gérant principal, dates. **Centre vide = poste au Siège** (services centraux, décision du 2 décembre 2026) |
 | `contrat` | `id` | Contrat de franchise daté : centre, société, référence, type |
 | `kpi_boutique` | (centre, indicateur, période) | Indicateurs par centre et par période |
 | `referentiel_code` | (`domaine`, `code`) | Listes de choix ; `systeme` = valeur utilisée par les règles |
@@ -24,8 +24,9 @@ Traçabilité sur toutes les tables : `cree_le`, `modifie_le` (mis à jour par d
 | 1 | Succursale → Siège ; franchise → société franchisée | `gestes.ts` (`ouvrirCentre`, `corrigerCentre`), contrôle « À faire » `controleRattachement` |
 | 2 | Franchise : un seul contrat actif à une date | Contrainte d'exclusion `contrat_sans_chevauchement` ; cession `changerExploitant` |
 | 3 | Un seul gérant principal à une date | Contrainte `affectation_un_gerant_principal` ; remplacement automatique dans `ajouterPersonne` ; « À faire » si absent |
-| 4 | Employeur = Siège (succursale) ou exploitant (franchise) | `ajouterPersonne` (employeur = `boutique.id_societe`) ; « À faire » si incohérent après cession |
-| 5 | Pas de chevauchement d'affectations (même personne, même centre) | Contrainte `affectation_sans_chevauchement` |
+| 4 | Employeur = Siège (succursale ou poste au Siège) ou exploitant (franchise) | `ajouterPersonne` (employeur = `boutique.id_societe`, ou le Siège sans centre) ; déclencheur `affectation_siege_employeur` ; « À faire » si incohérent après cession |
+| 5 | Pas de chevauchement d'affectations (même personne, même centre ; ou deux postes au Siège) | Contraintes `affectation_sans_chevauchement` et `affectation_siege_sans_chevauchement` |
+| 5 bis | Un poste au Siège n'est jamais gérant principal | Contrainte `affectation_siege_sans_gerant` ; refus dans `ajouterPersonne` |
 | 6 | Cession : clôture la veille, nouveau contrat, historique | `changerExploitant` (transaction + journal) |
 | 7 | Qualification si requise | Champ `personne.qualification`, filtre « Qualification à compléter » |
 | 8 | Département, zone, région déduits du code postal | `deduireLocalisation` (testé), appliqué à chaque saisie et à l'import |

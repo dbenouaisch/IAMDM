@@ -43,7 +43,7 @@ drizzle/0001_regles.sql      Règles portées par la base (voir plus bas)
 ```
 
 ## Règles non négociables
-1. **Le modèle de données fait foi** (`docs/MODELE.md`). Fonction ≠ rôle. L'employeur se déduit de l'affectation. La société exploitante d'une franchise = contrat en cours.
+1. **Le modèle de données fait foi** (`docs/MODELE.md`). Fonction ≠ rôle. L'employeur se déduit de l'affectation (centre vide = poste au Siège, employeur le Siège, jamais gérant principal). La société exploitante d'une franchise = contrat en cours.
 2. **Aucune suppression** (déclencheur SQL) : on passe au statut inactif / fermé. Codes métier (`code_boutique`, `code`, `matricule`) **figés** et jamais réutilisés (séquences).
 3. **La base garantit** : pas de chevauchement d'affectations (même personne, même centre), un seul gérant principal à une date, un seul contrat à une date par centre, un seul Siège. Ne jamais contourner ces contraintes ; traduire l'erreur dans `erreurs.ts`.
 4. **Chaque écriture passe par un geste** de `gestes.ts`, dans une transaction, avec une ligne de `journal` (qui, quand, avant, après). Jamais d'écriture directe depuis une page.

@@ -6,6 +6,9 @@ export class Refus extends Error {
 const CONTRAINTES: Record<string, string> = {
   affectation_sans_chevauchement: 'Cette personne est déjà dans l’équipe de ce centre sur cette période.',
   affectation_un_gerant_principal: 'Ce centre a déjà un gérant principal à cette date.',
+  affectation_siege_sans_chevauchement: 'Cette personne a déjà un poste au Siège sur cette période.',
+  affectation_siege_sans_gerant: 'Un poste au Siège ne peut pas être celui de gérant principal : ce rôle est propre à un centre.',
+  affectation_siege_employeur: 'Un poste au Siège a forcément le Siège pour employeur.',
   contrat_sans_chevauchement: 'Ce contrat chevauche un autre contrat de ce centre. Vérifiez les dates.',
   societe_siren_uk: 'Ce SIREN est déjà utilisé par une autre société.',
   societe_un_seul_siege: 'Il existe déjà une société Siège.',

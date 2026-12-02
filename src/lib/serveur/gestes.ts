@@ -96,14 +96,18 @@ export async function changerExploitant(auteur: Auteur, v: { codeBoutique: numbe
 
 // ---------- 3. J'ajoute ou je retire quelqu'un ----------
 export type AjouterPersonne = {
-  codeBoutique: number; idPersonne?: number | null;
+  /** Centre du poste ; null = poste au Siège (services centraux). */
+  codeBoutique: number | null; idPersonne?: number | null;
   nouvelle?: { nom: string; prenom: string; fonction: string; qualification?: string | null; email?: string | null } | null;
   role: string; estPrincipal: boolean; dateDebut: string;
 };
 export async function ajouterPersonne(auteur: Auteur, v: AjouterPersonne) {
   return getDb().transaction(async (tx) => {
-    const b = await centre(tx, v.codeBoutique);
-    if (!b.idSociete) throw new Refus('Indiquez d’abord qui exploite ce centre : l’employeur de l’équipe en dépend.');
+    // Poste au Siège : pas de centre, employeur = le Siège, jamais gérant principal.
+    const b = v.codeBoutique == null ? null : await centre(tx, v.codeBoutique);
+    if (b && !b.idSociete) throw new Refus('Indiquez d’abord qui exploite ce centre : l’employeur de l’équipe en dépend.');
+    if (!b && v.estPrincipal) throw new Refus('Le gérant principal se désigne dans un centre, pas au Siège.', { estPrincipal: 'Décochez pour un poste au Siège.' });
+    const idEmployeur = b ? b.idSociete! : (await siege(tx)).id;
     let idPersonne = v.idPersonne ?? null;
     if (!idPersonne) {
       if (!v.nouvelle) throw new Refus('Choisissez la personne, ou créez-la.', { personne: 'Choisissez dans la liste.' });
@@ -113,7 +117,7 @@ export async function ajouterPersonne(auteur: Auteur, v: AjouterPersonne) {
       idPersonne = p.id;
     }
     const role = v.estPrincipal ? 'gerant' : v.role;
-    if (v.estPrincipal) {
+    if (b && v.estPrincipal) {
       const [ancien] = await tx.select().from(S.affectation).where(and(eq(S.affectation.idBoutique, b.id), eq(S.affectation.estPrincipal, true), or(isNull(S.affectation.dateFin), gte(S.affectation.dateFin, v.dateDebut))));
       if (ancien && ancien.idPersonne !== idPersonne) {
         if (ancien.dateDebut >= v.dateDebut) throw new Refus('Le gérant principal actuel a commencé après cette date. Choisissez une date plus récente.', { dateDebut: 'Date trop tôt.' });
@@ -121,16 +125,21 @@ export async function ajouterPersonne(auteur: Auteur, v: AjouterPersonne) {
         await journaliser(tx, auteur, 'affectation', ancien.id, 'modification', 'ajouter_personne', ancien, fin);
       }
     }
-    const [a] = await tx.insert(S.affectation).values({ idPersonne, idBoutique: b.id, idSocieteEmployeur: b.idSociete, role, estPrincipal: v.estPrincipal, dateDebut: v.dateDebut, modifiePar: auteur }).returning();
+    if (!b) {
+      const [deja] = await tx.select().from(S.affectation).where(and(eq(S.affectation.idPersonne, idPersonne), isNull(S.affectation.idBoutique), or(isNull(S.affectation.dateFin), gte(S.affectation.dateFin, v.dateDebut))));
+      if (deja) throw new Refus('Cette personne a déjà un poste au Siège sur cette période.', { idPersonne: 'Déjà au Siège.' });
+    }
+    const [a] = await tx.insert(S.affectation).values({ idPersonne, idBoutique: b?.id ?? null, idSocieteEmployeur: idEmployeur, role, estPrincipal: v.estPrincipal, dateDebut: v.dateDebut, modifiePar: auteur }).returning();
     await journaliser(tx, auteur, 'affectation', a.id, 'creation', 'ajouter_personne', null, a);
-    return { idAffectation: a.id };
+    const [p] = await tx.select({ matricule: S.personne.matricule }).from(S.personne).where(eq(S.personne.id, idPersonne));
+    return { idAffectation: a.id, matricule: p.matricule };
   });
 }
 export async function retirerPersonne(auteur: Auteur, v: { idAffectation: number; dateFin: string }) {
   return getDb().transaction(async (tx) => {
     const [a] = await tx.select().from(S.affectation).where(eq(S.affectation.id, v.idAffectation)).for('update');
     if (!a) throw new Refus('Ce poste est introuvable. Rechargez la page.');
-    if (a.dateFin && a.dateFin < v.dateFin) throw new Refus('Cette personne a déjà quitté le centre.');
+    if (a.dateFin && a.dateFin < v.dateFin) throw new Refus(a.idBoutique ? 'Cette personne a déjà quitté le centre.' : 'Cette personne a déjà quitté le Siège.');
     if (v.dateFin < a.dateDebut) throw new Refus('La date de départ doit suivre la date d’arrivée (' + a.dateDebut + ').', { dateFin: 'Date trop tôt.' });
     const [n] = await tx.update(S.affectation).set({ dateFin: v.dateFin, modifiePar: auteur }).where(eq(S.affectation.id, a.id)).returning();
     await journaliser(tx, auteur, 'affectation', a.id, 'modification', 'retirer_personne', a, n);

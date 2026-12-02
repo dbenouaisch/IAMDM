@@ -58,7 +58,7 @@ export function lignesPersonnes(r: Reseau): Ligne[] {
   return r.personnes.map((p) => {
     const postes = r.affectations.filter((a) => a.idPersonne === p.id && r.enCours(a));
     const principal = postes.find((a) => a.estPrincipal) ?? postes[0];
-    const centre = principal ? cen.get(principal.idBoutique)?.nomBoutique ?? '' : '';
+    const centre = principal ? (principal.idBoutique == null ? 'Siège' : cen.get(principal.idBoutique)?.nomBoutique ?? '') : '';
     const complete = !!(p.nom && p.prenom && p.fonction) ;
     const inactive = p.statut !== 'actif';
     const statut = inactive ? { texte: 'Inactive', ton: 'neutre' as const } : complete ? { texte: 'Complète', ton: 'ok' as const } : { texte: 'À compléter', ton: 'alerte' as const };
@@ -69,10 +69,10 @@ export function lignesPersonnes(r: Reseau): Ligne[] {
       statut, champs: [
         { l: 'Fonction (métier)', v: r.libelle('fonction', p.fonction) }, { l: 'Qualification ou diplôme', v: p.qualification },
         { l: 'Employeur (déduit des postes)', v: employeurs || null }, { l: 'E-mail', v: p.email },
-        ...postes.map((a) => ({ l: 'Poste', v: (cen.get(a.idBoutique)?.nomBoutique ?? '') + ' · ' + r.libelle('role', a.role) + ' · depuis le ' + dateFr(a.dateDebut) })),
+        ...postes.map((a) => ({ l: 'Poste', v: (a.idBoutique == null ? 'Siège (services centraux)' : cen.get(a.idBoutique)?.nomBoutique ?? '') + ' · ' + r.libelle('role', a.role) + ' · depuis le ' + dateFr(a.dateDebut) })),
       ],
       lien: '/personnes/' + p.matricule, action: 'J’ouvre la fiche',
-      tags: [postes.some((a) => a.estPrincipal) ? 'gerant' : '', postes.length ? '' : 'sans_poste', p.qualification ? '' : 'sans_qualif', inactive ? 'inactive' : ''].filter(Boolean),
+      tags: [postes.some((a) => a.estPrincipal) ? 'gerant' : '', postes.length ? '' : 'sans_poste', postes.some((a) => a.idBoutique == null) ? 'siege' : '', p.qualification ? '' : 'sans_qualif', inactive ? 'inactive' : ''].filter(Boolean),
       tri: { nom: p.nom + ' ' + p.prenom, fonction: r.libelle('fonction', p.fonction), centre, statut: statut.texte },
       affiche: { nom: p.prenom + ' ' + p.nom },
     };

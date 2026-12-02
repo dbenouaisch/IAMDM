@@ -135,7 +135,8 @@ export const personne = pgTable('personne', {
 export const affectation = pgTable('affectation', {
   id: serial('id').primaryKey(),
   idPersonne: integer('id_personne').notNull().references(() => personne.id),
-  idBoutique: integer('id_boutique').notNull().references(() => boutique.id),
+  /** Centre du poste. Vide = poste au Siège (services centraux) : l'employeur est alors le Siège, jamais gérant principal. */
+  idBoutique: integer('id_boutique').references(() => boutique.id),
   /** Employeur : Siège (succursale) ou société exploitante (franchise) — règle 4. */
   idSocieteEmployeur: integer('id_societe_employeur').notNull().references(() => societe.id),
   roleDomaine: varchar('role_domaine', { length: 40 }).notNull().default('role'),

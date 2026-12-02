@@ -74,4 +74,24 @@ d('gestes sur une vraie base', () => {
     const j = await q('SELECT geste, count(*)::int n FROM journal GROUP BY geste ORDER BY geste');
     expect(j.map((x) => x.geste)).toEqual(['ajouter_personne', 'changer_exploitant', 'corriger', 'fermer_centre', 'ouvrir_centre', 'societe']);
   });
+
+  it('ajoute et retire un poste au Siège, sans centre', async () => {
+    const a = await G.ajouterPersonne('test', { codeBoutique: null, nouvelle: { nom: 'leroy', prenom: 'julie', fonction: 'audioprothesiste' }, role: 'collaborateur', estPrincipal: false, dateDebut: '2025-01-01' });
+    const [aff] = await q('SELECT a.id_boutique, s.type_societe FROM affectation a JOIN societe s ON s.id = a.id_societe_employeur WHERE a.id=$1', [a.idAffectation]);
+    expect(aff).toEqual({ id_boutique: null, type_societe: 'siege' });
+    expect(a.matricule).toBeGreaterThan(0);
+    const [p] = await q('SELECT id_personne FROM affectation WHERE id=$1', [a.idAffectation]);
+    // Deux postes au Siège sur la même période : refusé.
+    await expect(G.ajouterPersonne('test', { codeBoutique: null, idPersonne: p.id_personne, role: 'collaborateur', estPrincipal: false, dateDebut: '2025-06-01' })).rejects.toThrow(/déjà un poste au Siège/);
+    // Gérant principal au Siège : refusé par le geste et par la base.
+    await expect(G.ajouterPersonne('test', { codeBoutique: null, idPersonne: p.id_personne, role: 'gerant', estPrincipal: true, dateDebut: '2026-01-01' })).rejects.toThrow(/gérant principal/);
+    await expect(pool.query("INSERT INTO affectation (id_personne, id_societe_employeur, role, est_principal, date_debut) VALUES ($1, 1, 'gerant', true, '2030-01-01')", [p.id_personne])).rejects.toMatchObject({ constraint: 'affectation_siege_sans_gerant' });
+    // Employeur autre que le Siège sans centre : refusé par la base.
+    const [f] = await q("SELECT id FROM societe WHERE type_societe = 'franchisee' LIMIT 1");
+    await expect(pool.query("INSERT INTO affectation (id_personne, id_societe_employeur, role, date_debut) VALUES ($1, $2, 'collaborateur', '2030-01-01')", [p.id_personne, f.id])).rejects.toMatchObject({ constraint: 'affectation_siege_employeur' });
+    // Départ du Siège.
+    await G.retirerPersonne('test', { idAffectation: a.idAffectation, dateFin: '2025-12-31' });
+    const [fin] = await q('SELECT date_fin::text FROM affectation WHERE id=$1', [a.idAffectation]);
+    expect(fin.date_fin).toBe('2025-12-31');
+  });
 });

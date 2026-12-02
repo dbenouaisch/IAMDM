@@ -70,10 +70,12 @@ export async function changerExploitant(_: unknown, fd: FormData): Promise<Resul
 export async function ajouterPersonne(_: unknown, fd: FormData): Promise<Resultat> {
   const s = await exigerSession();
   return executer(async () => {
-    const v = lire(z.object({ codeBoutique: ident, idPersonne: optIdent, nom: optTxt, prenom: optTxt, fonction: optTxt, qualification: optTxt, email: optTxt, role: txt.min(1), estPrincipal: z.string().optional(), dateDebut: date }), fd);
+    const v = lire(z.object({ codeBoutique: z.union([z.literal('siege'), ident], { message: 'Choisissez le centre, ou le Siège.' }), idPersonne: optIdent, nom: optTxt, prenom: optTxt, fonction: optTxt, qualification: optTxt, email: optTxt, role: txt.min(1), estPrincipal: z.string().optional(), dateDebut: date }), fd);
     const nouvelle = !v.idPersonne ? (v.nom && v.prenom && v.fonction ? { nom: v.nom, prenom: v.prenom, fonction: v.fonction, qualification: v.qualification, email: v.email } : null) : null;
     if (!v.idPersonne && !nouvelle) throw new Refus('Choisissez la personne dans la liste, ou indiquez son nom, son prénom et sa fonction.', { idPersonne: 'Choisissez ou créez.' });
-    await G.ajouterPersonne(auteurDe(s), { codeBoutique: v.codeBoutique, idPersonne: v.idPersonne, nouvelle, role: v.role, estPrincipal: v.estPrincipal === 'on', dateDebut: v.dateDebut });
+    const siege = v.codeBoutique === 'siege';
+    const res = await G.ajouterPersonne(auteurDe(s), { codeBoutique: siege ? null : v.codeBoutique as number, idPersonne: v.idPersonne, nouvelle, role: v.role, estPrincipal: v.estPrincipal === 'on', dateDebut: v.dateDebut });
+    if (siege) return { message: 'La personne est ajoutée au Siège.', redirection: '/personnes/' + res.matricule };
     if (fd.get('depuis') === 'personnes') return { message: 'La personne est ajoutée à l’équipe du centre.', redirection: '/centres/' + v.codeBoutique };
     return { message: 'L’équipe du centre est à jour.' };
   });

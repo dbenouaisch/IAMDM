@@ -11,7 +11,7 @@ export default async function NouvellePersonne() {
     .map((b) => ({ v: b.codeBoutique, l: b.nomBoutique + ' · n° ' + b.codeBoutique }));
   return (
     <>
-      <PageHeader titre="J’ajoute une personne" phrase="Une personne entre dans le référentiel en rejoignant un centre. Son employeur se déduit tout seul." recherche={false} />
+      <PageHeader titre="J’ajoute une personne" phrase="Une personne entre dans le référentiel en rejoignant un centre ou le Siège. Son employeur se déduit tout seul." recherche={false} />
       <Link href="/personnes" className="btn-lien self-start">← Toutes les personnes</Link>
       <div className="carte max-w-[720px]">
         <AjoutEquipe centres={centres} d={{
