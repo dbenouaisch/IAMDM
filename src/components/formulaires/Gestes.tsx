@@ -104,11 +104,15 @@ export function Gestes({ d, initial }: { d: DonneesGestes; initial?: string }) {
   );
 }
 
-function AjoutEquipe({ d, retour, cache }: { d: DonneesGestes; retour: React.ReactNode; cache: React.ReactNode }) {
-  const [nouvelle, setNouvelle] = useState(false);
+type DonneesAjout = Pick<DonneesGestes, 'aujourdhui' | 'personnes' | 'fonctions' | 'roles'>;
+
+/** Arrivée d'une personne dans une équipe. Avec `centres` (page Personnes), on choisit d'abord le centre : l'employeur s'en déduit. */
+export function AjoutEquipe({ d, retour, cache, centres }: { d: DonneesAjout; retour?: React.ReactNode; cache?: React.ReactNode; centres?: Opt[] }) {
+  const [nouvelle, setNouvelle] = useState(!!centres);
   return (
     <Formulaire action={A.ajouterPersonne} bouton="J’enregistre" secondaire={retour}>
       {cache}
+      {centres && <><input type="hidden" name="depuis" value="personnes" /><Champ libelle="Centre où elle travaille" nom="codeBoutique" requis options={centres} aide="Son employeur se déduit du centre." /></>}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Personne">
         <button type="button" className="pastille" aria-pressed={!nouvelle} onClick={() => setNouvelle(false)}>Elle est déjà dans le référentiel</button>
         <button type="button" className="pastille" aria-pressed={nouvelle} onClick={() => setNouvelle(true)}>C’est une nouvelle personne</button>
@@ -121,7 +125,7 @@ function AjoutEquipe({ d, retour, cache }: { d: DonneesGestes; retour: React.Rea
           <Champ libelle="E-mail" nom="email" type="email" />
         </>
       )}
-      <Champ libelle="Rôle dans ce centre" nom="role" requis options={d.roles} defaut="collaborateur" aide="Ce qu’elle fait ici (différent de son métier)." />
+      <Champ libelle={centres ? 'Rôle dans le centre' : 'Rôle dans ce centre'} nom="role" requis options={d.roles} defaut="collaborateur" aide="Ce qu’elle fait ici (différent de son métier)." />
       <Case libelle="C’est le gérant principal du centre" nom="estPrincipal" />
       <Champ libelle="Date d’arrivée" nom="dateDebut" type="date" requis defaut={d.aujourdhui} />
       <Auto points={['Employeur déduit : le Siège pour une succursale, la société exploitante pour une franchise', 'Gérant principal coché : rôle Gérant, l’ancien gérant principal est remplacé la veille', 'Une même personne ne peut pas être deux fois dans l’équipe sur la même période']} />

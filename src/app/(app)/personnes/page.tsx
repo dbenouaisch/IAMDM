@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/ui/PageHeader';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { ListeInteractive } from '@/components/ui/ListeInteractive';
 import { chargerReseau } from '@/lib/serveur/lecture';
@@ -11,7 +12,8 @@ export default async function Personnes({ searchParams }: { searchParams: Promis
   const enPoste = new Set(r.affectations.filter((a) => r.enCours(a)).map((a) => a.idPersonne));
   return (
     <>
-      <PageHeader titre="Les gérants et les équipes" phrase="Qui travaille où, avec quel rôle. On ajoute une personne depuis la fiche de son centre : son employeur se déduit tout seul."
+      <PageHeader titre="Les gérants et les équipes" phrase="Qui travaille où, avec quel rôle. Chaque personne rejoint un centre : son employeur se déduit tout seul."
+        action={<PrimaryButton href="/personnes/nouvelle" fixeMobile>J’ajoute une personne</PrimaryButton>}
         chiffres={<>
         <KpiCard label="Personnes en poste" value={enPoste.size} />
         <KpiCard label="Gérants principaux" value={r.affectations.filter((a) => a.estPrincipal && r.enCours(a)).length} hint={'pour ' + r.boutiques.filter((b) => b.statut !== 'ferme').length + ' centres ouverts'} />

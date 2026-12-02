@@ -74,6 +74,7 @@ export async function ajouterPersonne(_: unknown, fd: FormData): Promise<Resulta
     const nouvelle = !v.idPersonne ? (v.nom && v.prenom && v.fonction ? { nom: v.nom, prenom: v.prenom, fonction: v.fonction, qualification: v.qualification, email: v.email } : null) : null;
     if (!v.idPersonne && !nouvelle) throw new Refus('Choisissez la personne dans la liste, ou indiquez son nom, son prénom et sa fonction.', { idPersonne: 'Choisissez ou créez.' });
     await G.ajouterPersonne(auteurDe(s), { codeBoutique: v.codeBoutique, idPersonne: v.idPersonne, nouvelle, role: v.role, estPrincipal: v.estPrincipal === 'on', dateDebut: v.dateDebut });
+    if (fd.get('depuis') === 'personnes') return { message: 'La personne est ajoutée à l’équipe du centre.', redirection: '/centres/' + v.codeBoutique };
     return { message: 'L’équipe du centre est à jour.' };
   });
 }
