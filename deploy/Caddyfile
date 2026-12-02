@@ -1,6 +1,12 @@
-# Adresse du site : DOMAINE (un nom de domaine, ou une adresse IP pour un test local).
+# Adresse du site : DOMAINE (un seul nom de domaine, ou une seule adresse IP pour un test local).
 # Pas d'e-mail ACME : le renouvellement des certificats est automatique, Let's Encrypt n'envoie plus d'avis d'expiration.
 # Sur une adresse IP ou localhost, Caddy utilise son propre certificat (avertissement du navigateur à accepter une fois).
+# Certificat par défaut quand le navigateur n'annonce pas de nom (accès par adresse IP) :
+# sans cela, la connexion HTTPS échoue sur une adresse IP derrière Docker.
+{
+	default_sni {$DOMAINE}
+}
+
 {$DOMAINE} {
 	encode zstd gzip
 	header {
