@@ -15,31 +15,64 @@ export default async function Admin() {
   const s = await exigerSession('referent');
   const r = await chargerReseau();
   const [journal, comptes] = await Promise.all([derniersChangements(15), getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom)]);
+  const actifs = comptes.filter((c) => c.actif);
+  const dernier = journal[0];
   return (
     <>
-      <PageHeader surTitre="Administration · réservé au référent" titre="Les réglages du référentiel" phrase="Ces réglages changent rarement. Les autres utilisateurs ne voient pas cette page." recherche={false}
+      <PageHeader surTitre="Administration · réservé au référent" titre="Les réglages du référentiel" phrase="Qui a accès, comment les données évoluent, et ce qui les protège. Les autres utilisateurs ne voient pas cette page." recherche={false}
         chiffres={<>
-        <KpiCard label="Sauvegarde automatique" value="Chaque nuit" hint="Copie de la base, gardée 14 jours" />
-        <KpiCard label="Historique" value={journal.length ? 'Complet' : 'Vide'} hint="Chaque changement est gardé" />
-        <KpiCard label="Comptes actifs" value={comptes.filter((c) => c.actif).length} hint={comptes.filter((c) => c.role === 'referent').length + ' référent(s)'} />
+        <KpiCard label="Comptes actifs" value={actifs.length} hint={'dont ' + actifs.filter((c) => c.role === 'referent').length + ' référent(s)'} />
+        <KpiCard label="Dernier changement" value={dernier ? depuis(dernier.le) : '—'} hint={dernier ? 'le ' + dateFr(dernier.le.toISOString().slice(0, 10)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'Aucun changement pour l’instant'} />
+        <KpiCard label="Jours de sauvegardes" value={14} hint="Une copie complète chaque nuit" />
         </>} />
-      <section aria-labelledby="t-comptes" className="carte">
-        <div className="flex flex-col gap-1">
-          <h2 id="t-comptes" className="m-0 text-[22px] font-bold">Les comptes</h2>
-          <p className="m-0">Qui peut se connecter. Le référent gère ces réglages ; les utilisateurs font les gestes du quotidien. Chacun peut changer son mot de passe dans « Mon compte ».</p>
-        </div>
-        <Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === s.id }))} />
-      </section>
-      <ul className="grille m-0 list-none p-0">
-        <CollapsibleCard ouverte entete={<><h2 className="m-0 text-[19px] font-bold">Mise à jour par fichier Excel</h2><p className="m-0">Pour modifier beaucoup de centres d’un coup. Rien n’est enregistré avant votre confirmation.</p></>} detail={<ImportExcel />} />
-        <CollapsibleCard entete={<><h2 className="m-0 text-[19px] font-bold">Listes de choix</h2><p className="m-0">Les valeurs proposées dans les fiches. On ajoute, on renomme, on désactive ; on ne supprime jamais.</p></>}
-          detail={<div className="flex flex-col gap-5 pt-2">{DOMAINES.map(([d, l]) => <ListeCodes key={d} domaine={d} libelle={l} codes={r.codes.filter((c) => c.domaine === d)} />)}</div>} />
-        <CollapsibleCard entete={<><h2 className="m-0 text-[19px] font-bold">Historique des changements</h2><p className="m-0">Qui a changé quoi, et quand. L’ancienne valeur est toujours gardée.</p></>}
-          detail={<Champs champs={journal.map((j) => ({ l: dateFr(j.le.toISOString().slice(0, 10)), v: (j.geste ?? j.action) + ' · ' + j.tableNom + ' ' + j.enregistrementId + ' · ' + j.auteur }))} />} />
-        <CollapsibleCard entete={<><h2 className="m-0 text-[19px] font-bold">Sauvegarde</h2><p className="m-0">Une copie complète de la base est faite chaque nuit sur le serveur. Vous pouvez aussi en télécharger une.</p></>}
-          detail={<Champs champs={[{ l: 'Fréquence', v: 'Chaque nuit, gardée 14 jours' }, { l: 'Contenu', v: 'Centres, sociétés, personnes, équipes, contrats, listes, historique' }]} />}
-          actions={<a href="/api/export" className="btn-secondaire">Je télécharge une sauvegarde</a>} />
-      </ul>
+
+      <nav aria-label="Parties de la page" className="flex flex-wrap gap-2">
+        {PARTIES.map(([id, l]) => <a key={id} href={'#' + id} className="pastille">{l}</a>)}
+      </nav>
+
+      <Partie id="acces" surTitre="Au quotidien" titre="Gérer les accès" phrase="Qui peut se connecter, avec quel rôle. On ajoute une personne qui arrive, on redonne un mot de passe oublié, on désactive un compte au départ.">
+        <div className="carte"><Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === s.id }))} /></div>
+      </Partie>
+
+      <Partie id="donnees" surTitre="De temps en temps" titre="Faire évoluer les données" phrase="Mettre à jour beaucoup de centres d’un coup, ou ajuster les valeurs proposées dans les fiches.">
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-2">
+          <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Mise à jour par fichier Excel</h3><p className="m-0">Pour modifier beaucoup de centres d’un coup. Rien n’est enregistré avant votre confirmation.</p></>} detail={<ImportExcel />} />
+          <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Listes de choix</h3><p className="m-0">Les valeurs proposées dans les fiches. On ajoute, on renomme, on désactive ; on ne supprime jamais.</p></>}
+            detail={<div className="flex flex-col gap-5 pt-2">{DOMAINES.map(([d, l]) => <ListeCodes key={d} domaine={d} libelle={l} codes={r.codes.filter((c) => c.domaine === d)} />)}</div>} />
+        </ul>
+      </Partie>
+
+      <Partie id="controle" surTitre="En cas de doute" titre="Contrôler et protéger" phrase="Retrouver qui a changé quoi, et garder une copie des données.">
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-2">
+          <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Historique des changements</h3><p className="m-0">Les 15 derniers changements : qui, quoi, quand. L’ancienne valeur est toujours gardée.</p></>}
+            detail={<Champs champs={journal.map((j) => ({ l: dateFr(j.le.toISOString().slice(0, 10)), v: (j.geste ?? j.action) + ' · ' + j.tableNom + ' ' + j.enregistrementId + ' · ' + j.auteur }))} />} />
+          <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Sauvegarde</h3><p className="m-0">Une copie complète est faite chaque nuit sur le serveur. Vous pouvez aussi en télécharger une.</p></>}
+            detail={<Champs champs={[{ l: 'Fréquence', v: 'Chaque nuit, gardée 14 jours' }, { l: 'Contenu', v: 'Centres, sociétés, personnes, équipes, contrats, listes, historique' }]} />}
+            actions={<a href="/api/export" className="btn-secondaire">Je télécharge une sauvegarde</a>} />
+        </ul>
+      </Partie>
     </>
+  );
+}
+
+/** « Aujourd’hui », « Hier », « Il y a 3 j » : plus parlant qu’une date dans un chiffre clé. */
+function depuis(d: Date) {
+  const j = Math.floor((Date.now() - d.getTime()) / 86400000);
+  return j <= 0 ? 'Aujourd’hui' : j === 1 ? 'Hier' : 'Il y a ' + j + ' j';
+}
+
+const PARTIES = [['acces', 'Gérer les accès'], ['donnees', 'Faire évoluer les données'], ['controle', 'Contrôler et protéger']] as const;
+
+/** Une partie de la page = un moment de l'histoire du référent (quotidien, de temps en temps, en cas de doute). */
+function Partie({ id, surTitre, titre, phrase, children }: { id: string; surTitre: string; titre: string; phrase: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={'t-' + id} className="flex scroll-mt-28 flex-col gap-4">
+      <div className="flex flex-col gap-1 border-l-4 border-ia-orange pl-4">
+        <span className="text-sm font-bold uppercase tracking-[0.12em] text-ia-orange-texte">{surTitre}</span>
+        <h2 id={'t-' + id} className="m-0 text-[24px] font-bold">{titre}</h2>
+        <p className="m-0 max-w-[75ch] text-ia-doux">{phrase}</p>
+      </div>
+      {children}
+    </section>
   );
 }

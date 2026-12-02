@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Formulaire, Champ, Case } from './Formulaire';
+import { Formulaire, Champ, Case, ChampMotDePasse } from './Formulaire';
 import { Dialogue } from '../ui/Dialogue';
 import { StatusBadge } from '../ui/StatusBadge';
 import * as A from '@/app/actions';
@@ -81,68 +81,152 @@ export function ListeCodes({ domaine, libelle, codes }: { domaine: string; libel
   );
 }
 
-export function NouvelUtilisateur({ retour, apres }: { retour?: React.ReactNode; apres?: () => void }) {
-  return (
-    <Formulaire action={A.creerUtilisateur} bouton="Je crée le compte" discret secondaire={retour} apres={apres}>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Champ libelle="Nom affiché" nom="nom" requis /><Champ libelle="Identifiant" nom="identifiant" requis autoComplete="off" aide="Pour se connecter. Ex. : marie.dupont" /></div>
-      <Champ libelle="Rôle" nom="role" requis defaut="utilisateur" options={[{ v: 'utilisateur', l: 'Utilisateur (les gestes du quotidien)' }, { v: 'referent', l: 'Référent (et l’administration)' }]} />
-      <Champ libelle="Mot de passe provisoire" nom="motDePasse" type="password" requis autoComplete="new-password" aide="10 caractères minimum. La personne pourra le changer dans « Mon compte »." />
-    </Formulaire>
-  );
-}
-
 export type CompteVue = { id: number; identifiant: string; nom: string; role: 'referent' | 'utilisateur'; actif: boolean; moi: boolean };
+type Remise = { titre: string; identifiant: string; motDePasse: string };
 
-/** Gestion des comptes : ajouter, changer un mot de passe, modifier le rôle, désactiver (jamais supprimer). */
+const ROLES = [
+  { v: 'utilisateur', l: 'Utilisateur', d: 'Consulte le référentiel et fait les gestes du quotidien : ouvrir un centre, composer une équipe, corriger une fiche.' },
+  { v: 'referent', l: 'Référent', d: 'Tout ce que fait un utilisateur, plus cette page : comptes, listes de choix, import Excel, historique.' },
+] as const;
+
+/** Identifiant proposé à partir du nom : « Marie Dupont » → « marie.dupont ». */
+const suggerer = (nom: string) => nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, '.').replace(/[^a-z0-9._@-]/g, '');
+
+/**
+ * Gestion des comptes, dans l'ordre de l'histoire du référent :
+ * 1. je vois qui a accès ; 2. j'ajoute quelqu'un ; 3. je lui transmets ses identifiants ; 4. plus tard : mot de passe oublié, départ.
+ */
 export function Comptes({ comptes }: { comptes: CompteVue[] }) {
   const [ajout, setAjout] = useState(false);
+  const [remise, setRemise] = useState<Remise | null>(null);
+  const [recent, setRecent] = useState<string | null>(null);
+  const tries = [...comptes].sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'));
+  const actifs = comptes.filter((c) => c.actif).length;
   return (
-    <div className="flex flex-col gap-4 pt-2">
-      <ul className="m-0 flex list-none flex-col gap-3 p-0">{comptes.map((c) => <LigneCompte key={c.id} c={c} />)}</ul>
-      {ajout ? (
-        <div className="flex flex-col gap-3 rounded-ia border border-ia-bord p-4">
-          <h3 className="m-0 text-[17px] font-bold">Nouvel utilisateur</h3>
-          <NouvelUtilisateur retour={<button type="button" className="btn-lien" onClick={() => setAjout(false)}>Annuler</button>} />
-        </div>
-      ) : <button type="button" className="btn-secondaire self-start" onClick={() => setAjout(true)}>J’ajoute un utilisateur</button>}
+    <div className="flex flex-col gap-5">
+      {remise && <RemiseIdentifiants r={remise} onFermer={() => setRemise(null)} />}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 text-[15px] text-ia-doux">{actifs} compte{actifs > 1 ? 's' : ''} actif{actifs > 1 ? 's' : ''}{comptes.length > actifs ? ' · ' + (comptes.length - actifs) + ' désactivé' + (comptes.length - actifs > 1 ? 's' : '') : ''}</p>
+        {!ajout && <button type="button" className="btn-secondaire" onClick={() => { setAjout(true); setRemise(null); }}>J’ajoute un utilisateur</button>}
+      </div>
+
+      {ajout && <NouvelUtilisateur onAnnuler={() => setAjout(false)} onCree={(r) => { setAjout(false); setRemise(r); setRecent(r.identifiant); }} />}
+
+      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
+        {tries.map((c) => <LigneCompte key={c.id} c={c} recent={c.identifiant === recent} onRemise={setRemise} />)}
+      </ul>
     </div>
   );
 }
 
-function LigneCompte({ c }: { c: CompteVue }) {
+/** Étape 3 de l'histoire : transmettre les identifiants. Affichés une seule fois, à dicter de vive voix. */
+function RemiseIdentifiants({ r, onFermer }: { r: Remise; onFermer: () => void }) {
+  const [copie, setCopie] = useState(false);
+  const texte = 'Adresse : ' + location.origin + '\nIdentifiant : ' + r.identifiant + '\nMot de passe : ' + r.motDePasse;
+  const copier = async () => { try { await navigator.clipboard.writeText(texte); setCopie(true); } catch { setCopie(false); } };
+  return (
+    <section role="status" aria-label={r.titre} className="deplie flex flex-col gap-4 rounded-ia border border-statut-ok-texte/30 bg-statut-ok-fond p-5">
+      <div className="flex flex-col gap-1">
+        <h3 className="m-0 text-[19px] font-bold text-statut-ok-texte">{r.titre}</h3>
+        <p className="m-0 text-ia-titre">Transmettez ces informations de vive voix ou en main propre. Le mot de passe ne sera plus affiché ensuite.</p>
+      </div>
+      <dl className="m-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1 rounded-ia bg-white p-4"><dt className="text-sm text-ia-doux">Identifiant</dt><dd className="m-0 break-all font-mono text-[19px] font-semibold text-ia-titre">{r.identifiant}</dd></div>
+        <div className="flex flex-col gap-1 rounded-ia bg-white p-4"><dt className="text-sm text-ia-doux">Mot de passe</dt><dd className="m-0 break-all font-mono text-[19px] font-semibold tracking-wide text-ia-titre">{r.motDePasse}</dd></div>
+      </dl>
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="button" className="btn-secondaire" onClick={copier}>{copie ? 'Copié' : 'Je copie les identifiants'}</button>
+        <button type="button" className="btn-lien" onClick={onFermer}>C’est transmis, je ferme</button>
+      </div>
+    </section>
+  );
+}
+
+/** Étape 2 : ajouter quelqu'un. Qui (nom → identifiant proposé), ce qu'il peut faire (rôle), son mot de passe provisoire. */
+function NouvelUtilisateur({ onAnnuler, onCree }: { onAnnuler: () => void; onCree: (r: Remise) => void }) {
+  const [nom, setNom] = useState('');
+  const [identifiant, setIdentifiant] = useState('');
+  const [touche, setTouche] = useState(false);
+  const [role, setRole] = useState<'utilisateur' | 'referent'>('utilisateur');
+  const [mdp, setMdp] = useState('');
+  const id = touche ? identifiant : suggerer(nom);
+  return (
+    <div className="deplie flex flex-col gap-4 rounded-ia border border-ia-marine/30 bg-ia-fond p-5">
+      <div className="flex flex-col gap-1">
+        <h3 className="m-0 text-[19px] font-bold">Nouvel utilisateur</h3>
+        <p className="m-0 text-[15px] text-ia-doux">Trois informations suffisent. Vous lui transmettrez ensuite son identifiant et son mot de passe.</p>
+      </div>
+      <Formulaire action={A.creerUtilisateur} bouton="Je crée le compte" discret secondaire={<button type="button" className="btn-lien" onClick={onAnnuler}>Annuler</button>}
+        apres={() => onCree({ titre: 'Le compte de ' + nom.trim() + ' est prêt', identifiant: id, motDePasse: mdp })}>
+        <fieldset className="m-0 flex flex-col gap-4 border-0 p-0">
+          <legend className="mb-3 text-sm font-bold uppercase tracking-wider text-ia-doux">1 · Qui</legend>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Champ libelle="Nom affiché" nom="nom" requis value={nom} onChange={(e) => setNom(e.target.value)} autoComplete="off" aide="Tel qu’il apparaîtra dans l’historique" />
+            <Champ libelle="Identifiant" nom="identifiant" requis value={id} onChange={(e) => { setTouche(true); setIdentifiant(e.target.value); }} autoComplete="off" spellCheck={false}
+              aide={touche ? 'Pour se connecter. Une adresse e-mail convient.' : 'Proposé à partir du nom. Vous pouvez le changer.'} />
+          </div>
+        </fieldset>
+        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+          <legend className="mb-3 text-sm font-bold uppercase tracking-wider text-ia-doux">2 · Ce qu’il peut faire</legend>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {ROLES.map((r) => (
+              <label key={r.v} className={'flex min-h-11 cursor-pointer gap-3 rounded-ia border bg-white p-4 ' + (role === r.v ? 'border-ia-marine ring-2 ring-ia-marine/20' : 'border-ia-bord hover:border-ia-marine/50')}>
+                <input type="radio" name="role" value={r.v} checked={role === r.v} onChange={() => setRole(r.v)} className="mt-1 h-5 w-5 flex-none accent-ia-marine" />
+                <span className="flex flex-col gap-1"><b className="text-ia-titre">{r.l}</b><span className="text-[15px] text-ia-doux">{r.d}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+          <legend className="mb-3 text-sm font-bold uppercase tracking-wider text-ia-doux">3 · Son mot de passe provisoire</legend>
+          <ChampMotDePasse libelle="Mot de passe provisoire" nom="motDePasse" valeur={mdp} onValeur={setMdp}
+            aide="10 caractères minimum. Le mot de passe proposé est facile à dicter. La personne pourra le changer dans « Mon compte »." />
+        </fieldset>
+      </Formulaire>
+    </div>
+  );
+}
+
+/** Étape 4 : la vie du compte (mot de passe oublié, changement de rôle, départ). */
+function LigneCompte({ c, recent, onRemise }: { c: CompteVue; recent: boolean; onRemise: (r: Remise) => void }) {
   const [mode, setMode] = useState<null | 'mdp' | 'modif'>(null);
-  const fermer = <button type="button" className="btn-lien" onClick={() => setMode(null)}>Annuler</button>;
+  const [mdp, setMdp] = useState('');
+  const fermer = <button type="button" className="btn-lien" onClick={() => { setMode(null); setMdp(''); }}>Annuler</button>;
   const cache = <input type="hidden" name="id" value={c.id} />;
   return (
-    <li className={'flex flex-col gap-3 rounded-ia border border-ia-bord p-4 ' + (c.actif ? '' : 'bg-ia-fond')}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <li className={'flex flex-col gap-3 rounded-ia border p-4 transition-shadow ' + (recent ? 'border-statut-ok-texte/50 shadow-ia ' : 'border-ia-bord ') + (c.actif ? 'bg-white' : 'bg-ia-fond')}>
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className={'grid h-11 w-11 flex-none place-items-center rounded-full font-titre font-bold ' + (c.actif ? 'bg-ia-marine text-white' : 'bg-ia-gris text-ia-doux')}>{c.nom.trim().slice(0, 1).toUpperCase()}</span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold text-ia-titre">{c.nom}{c.moi && <span className="font-normal text-ia-doux"> · vous</span>}</span>
-          <span className="text-[15px] text-ia-doux">Identifiant : {c.identifiant}</span>
+          <span className={'font-semibold ' + (c.actif ? 'text-ia-titre' : 'text-ia-doux')}>{c.nom}{c.moi && <span className="font-normal text-ia-doux"> · vous</span>}</span>
+          <span className="break-all text-[15px] text-ia-doux">{c.identifiant}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col items-end gap-1.5">
+          {recent && <StatusBadge ton="ok">Nouveau</StatusBadge>}
           <StatusBadge ton={c.role === 'referent' ? 'alerte' : 'neutre'}>{c.role === 'referent' ? 'Référent' : 'Utilisateur'}</StatusBadge>
-          <StatusBadge ton={c.actif ? 'ok' : 'ko'}>{c.actif ? 'Actif' : 'Désactivé'}</StatusBadge>
+          {!c.actif && <StatusBadge ton="ko">Désactivé</StatusBadge>}
         </div>
-        {!mode && (
-          <div className="flex flex-wrap gap-x-4">
-            <button type="button" className="btn-lien" onClick={() => setMode('mdp')}>Je change le mot de passe</button>
-            <button type="button" className="btn-lien" onClick={() => setMode('modif')}>Je modifie le compte</button>
-          </div>
-        )}
       </div>
+      {!mode && (
+        <div className="flex flex-wrap gap-x-5 border-t border-ia-gris pt-2">
+          {c.actif && <button type="button" className="btn-lien" onClick={() => setMode('mdp')}>{c.moi ? 'Je change mon mot de passe' : 'Mot de passe oublié'}</button>}
+          <button type="button" className="btn-lien" onClick={() => setMode('modif')}>{c.actif ? 'Rôle ou accès' : 'Je réactive ce compte'}</button>
+        </div>
+      )}
       {mode === 'mdp' && (
-        <Formulaire action={A.definirMotDePasse} bouton="J’enregistre le mot de passe" discret secondaire={fermer} className="deplie border-t border-ia-gris pt-3" apres={() => setMode(null)}>
+        <Formulaire action={A.definirMotDePasse} bouton="J’enregistre le mot de passe" discret secondaire={fermer} className="deplie border-t border-ia-gris pt-3"
+          apres={() => { onRemise({ titre: 'Nouveau mot de passe pour ' + c.nom, identifiant: c.identifiant, motDePasse: mdp }); setMode(null); setMdp(''); }}>
           {cache}
-          <Champ libelle={'Nouveau mot de passe de ' + c.nom} nom="motDePasse" type="password" requis autoComplete="new-password" aide="10 caractères minimum. Transmettez-le de vive voix, jamais par e-mail." />
+          <ChampMotDePasse libelle={'Nouveau mot de passe de ' + c.nom} nom="motDePasse" valeur={mdp} onValeur={setMdp} aide="10 caractères minimum. L’ancien ne fonctionnera plus." />
         </Formulaire>
       )}
       {mode === 'modif' && (
         <Formulaire action={A.modifierCompte} bouton="J’enregistre" discret secondaire={fermer} className="deplie border-t border-ia-gris pt-3" apres={() => setMode(null)}>
           {cache}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Champ libelle="Nom affiché" nom="nom" requis defaut={c.nom} />
-            <Champ libelle="Rôle" nom="role" requis defaut={c.role} options={[{ v: 'utilisateur', l: 'Utilisateur' }, { v: 'referent', l: 'Référent' }]} />
+          <Champ libelle="Nom affiché" nom="nom" requis defaut={c.nom} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Champ libelle="Rôle" nom="role" requis defaut={c.role} options={ROLES.map((r) => ({ v: r.v, l: r.l }))} />
             <Champ libelle="Accès" nom="actif" requis defaut={c.actif ? 'oui' : 'non'} options={[{ v: 'oui', l: 'Actif : peut se connecter' }, { v: 'non', l: 'Désactivé : ne peut plus se connecter' }]} />
           </div>
           <p className="m-0 text-[15px] text-ia-doux">Un compte n’est jamais supprimé : on le désactive, et son historique reste.</p>

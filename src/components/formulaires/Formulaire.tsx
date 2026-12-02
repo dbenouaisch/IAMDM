@@ -61,7 +61,7 @@ export function Champ({ libelle, aide, nom, type = 'text', defaut, requis, optio
           {options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
         </select>
       ) : type === 'checkbox' ? null : (
-        <input {...commun} type={type} defaultValue={defaut ?? ''} className="saisie" {...rest} />
+        <input {...commun} type={type} defaultValue={rest.value === undefined ? defaut ?? '' : undefined} className="saisie" {...rest} />
       )}
       {err && <span id={id + '-err'} className="erreur">{err}</span>}
     </label>
@@ -74,5 +74,35 @@ export function Case({ libelle, nom, defaut }: { libelle: string; nom: string; d
       <input type="checkbox" name={nom} defaultChecked={defaut} aria-invalid={!!err || undefined} className="h-5 w-5 accent-ia-marine" /><span data-libelle>{libelle}</span>
       {err && <span className="erreur w-full">{err}</span>}
     </label>
+  );
+}
+
+/** Mot de passe facile à dicter : 3 groupes de 4, sans caractères ambigus (0/O, 1/l/I). */
+export function genererMotDePasse() {
+  const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const n = new Uint32Array(12); crypto.getRandomValues(n);
+  const c = Array.from(n, (x) => a[x % a.length]).join('');
+  return c.slice(0, 4) + '-' + c.slice(4, 8) + '-' + c.slice(8, 12);
+}
+
+/** Champ mot de passe contrôlé : afficher / masquer, et proposition d'un mot de passe sûr. */
+export function ChampMotDePasse({ libelle, nom, aide, valeur, onValeur, generer = true, autoComplete = 'new-password' }: {
+  libelle: string; nom: string; aide?: string; valeur: string; onValeur: (v: string) => void; generer?: boolean; autoComplete?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+  const err = useContext(Ctx)[nom];
+  const id = 'f-' + nom;
+  return (
+    <div className="champ">
+      <label htmlFor={id} data-libelle>{libelle}<span aria-hidden="true" className="text-ia-orange-texte"> *</span></label>
+      {aide && <small>{aide}</small>}
+      <div className="flex flex-wrap items-stretch gap-2">
+        <input id={id} name={nom} type={visible ? 'text' : 'password'} value={valeur} onChange={(e) => onValeur(e.target.value)} autoComplete={autoComplete} spellCheck={false}
+          aria-invalid={!!err || undefined} aria-describedby={err ? id + '-err' : undefined} className="saisie min-w-0 flex-1 font-mono tracking-wide" />
+        <button type="button" className="btn-secondaire" aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? 'Masquer' : 'Afficher'}</button>
+        {generer && <button type="button" className="btn-secondaire" onClick={() => { onValeur(genererMotDePasse()); setVisible(true); }}>Je génère un mot de passe</button>}
+      </div>
+      {err && <span id={id + '-err'} className="erreur">{err}</span>}
+    </div>
   );
 }
