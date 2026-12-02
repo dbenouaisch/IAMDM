@@ -3,7 +3,7 @@
  * Chaque geste = une transaction + une ligne de journal (sans jamais y écrire le mot de passe ni son empreinte).
  */
 import bcrypt from 'bcryptjs';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { getDb, schema as S, type Tx } from './db';
 import { Refus } from './erreurs';
 import { journaliser } from './gestes';
@@ -43,26 +43,27 @@ export async function creerCompte(auteur: Auteur, v: { identifiant: string; nom:
   });
 }
 
-/** Le référent fixe un nouveau mot de passe (oubli, première connexion). */
+/** Le référent fixe un nouveau mot de passe (oubli, première connexion). Les sessions ouvertes de ce compte sont fermées. */
 export async function definirMotDePasse(auteur: Auteur, id: number, motDePasse: string) {
   verifierMdp(motDePasse);
   return getDb().transaction(async (tx) => {
     const u = await compte(tx, id);
-    await tx.update(S.utilisateur).set({ motDePasseHash: await bcrypt.hash(motDePasse, 12), modifiePar: auteur }).where(eq(S.utilisateur.id, id));
+    await tx.update(S.utilisateur).set({ motDePasseHash: await bcrypt.hash(motDePasse, 12), versionSession: sql`${S.utilisateur.versionSession} + 1`, modifiePar: auteur }).where(eq(S.utilisateur.id, id));
     await journaliser(tx, auteur, 'utilisateur', u.identifiant, 'modification', 'changer_mot_de_passe', null, { motDePasse: 'changé' });
     return u;
   });
 }
 
-/** Chacun change son propre mot de passe, en donnant l'actuel. */
+/** Chacun change son propre mot de passe, en donnant l'actuel. Ses autres sessions (autre ordinateur, téléphone) sont fermées. */
 export async function changerMonMotDePasse(auteur: Auteur, id: number, actuel: string, nouveau: string) {
   verifierMdp(nouveau);
   if (actuel === nouveau) throw new Refus('Le nouveau mot de passe doit être différent de l’actuel.', { nouveau: 'Identique à l’actuel.' });
   return getDb().transaction(async (tx) => {
     const u = await compte(tx, id);
     if (!(await bcrypt.compare(actuel, u.motDePasseHash))) throw new Refus('Le mot de passe actuel n’est pas le bon.', { actuel: 'Mot de passe incorrect.' });
-    await tx.update(S.utilisateur).set({ motDePasseHash: await bcrypt.hash(nouveau, 12), modifiePar: auteur }).where(eq(S.utilisateur.id, id));
+    const [n] = await tx.update(S.utilisateur).set({ motDePasseHash: await bcrypt.hash(nouveau, 12), versionSession: sql`${S.utilisateur.versionSession} + 1`, modifiePar: auteur }).where(eq(S.utilisateur.id, id)).returning();
     await journaliser(tx, auteur, 'utilisateur', u.identifiant, 'modification', 'changer_mot_de_passe', null, { motDePasse: 'changé' });
+    return n;
   });
 }
 
@@ -72,7 +73,9 @@ export async function modifierCompte(auteur: Auteur, idAuteur: number, id: numbe
     const u = await compte(tx, id);
     if (id === idAuteur && !v.actif) throw new Refus('Vous ne pouvez pas désactiver votre propre compte.');
     if (u.role === 'referent' && u.actif && (!v.actif || v.role !== 'referent')) await resteUnReferent(tx, id);
-    const [n] = await tx.update(S.utilisateur).set({ actif: v.actif, role: v.role, nom: v.nom.trim() || u.nom, modifiePar: auteur }).where(eq(S.utilisateur.id, id)).returning();
+    const [n] = await tx.update(S.utilisateur).set({ actif: v.actif, role: v.role, nom: v.nom.trim() || u.nom, modifiePar: auteur,
+      // Rôle ou accès changé : les sessions déjà ouvertes de ce compte ne valent plus.
+      ...(v.actif !== u.actif || v.role !== u.role ? { versionSession: sql`${S.utilisateur.versionSession} + 1` } : {}) }).where(eq(S.utilisateur.id, id)).returning();
     await journaliser(tx, auteur, 'utilisateur', u.identifiant, 'modification', 'modifier_compte', trace(u), trace(n));
     return n;
   });

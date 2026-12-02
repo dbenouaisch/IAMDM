@@ -1,12 +1,12 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
-import { lireSession } from '@/lib/serveur/session';
+import { sessionValide } from '@/lib/serveur/session';
 import { Formulaire, Champ } from '@/components/formulaires/Formulaire';
 import { seConnecter } from '../actions';
 
 export const metadata = { title: 'Connexion' };
 export default async function Connexion() {
-  if (await lireSession()) redirect('/');
+  if (await sessionValide()) redirect('/');
   return (
     <main id="contenu" className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center gap-6 px-4 py-10">
       <div className="flex flex-col items-start gap-4 rounded-hero border-b-4 border-ia-orange bg-gradient-to-br from-ia-nuit via-ia-marine-fonce to-ia-marine p-8 text-white shadow-ia">

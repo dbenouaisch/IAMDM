@@ -6,6 +6,8 @@ import { ImportExcel, ListeCodes, Comptes } from '@/components/formulaires/Admin
 import { exigerSession } from '@/lib/serveur/session';
 import { chargerReseau, derniersChangements } from '@/lib/serveur/lecture';
 import { getDb, schema as S } from '@/lib/serveur/db';
+import { dernieresConnexions } from '@/lib/serveur/connexions';
+import { StatusBadge, type Ton } from '@/components/ui/StatusBadge';
 import { dateFr } from '@/lib/regles';
 
 export const metadata = { title: 'Administration' };
@@ -14,7 +16,7 @@ const DOMAINES: [string, string][] = [['fonction', 'Fonctions (métier)'], ['rol
 export default async function Admin() {
   const s = await exigerSession('referent');
   const r = await chargerReseau();
-  const [journal, comptes] = await Promise.all([derniersChangements(15), getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom)]);
+  const [journal, comptes, connexions] = await Promise.all([derniersChangements(15), getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom), dernieresConnexions(20)]);
   const actifs = comptes.filter((c) => c.actif);
   const dernier = journal[0];
   return (
@@ -23,7 +25,7 @@ export default async function Admin() {
         chiffres={<>
         <KpiCard label="Comptes actifs" value={actifs.length} hint={'dont ' + actifs.filter((c) => c.role === 'referent').length + ' référent(s)'} />
         <KpiCard label="Dernier changement" value={dernier ? depuis(dernier.le) : '—'} hint={dernier ? 'le ' + dateFr(dernier.le.toISOString().slice(0, 10)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'Aucun changement pour l’instant'} />
-        <KpiCard label="Jours de sauvegardes" value={14} hint="Une copie complète chaque nuit" />
+        <KpiCard label="Connexions refusées" value={connexions.echecs24h} hint={connexions.echecs24h ? 'Ces dernières 24 h · détail plus bas' : 'Aucune ces dernières 24 h'} />
         </>} />
 
       <nav aria-label="Parties de la page" className="flex flex-wrap gap-2">
@@ -42,8 +44,26 @@ export default async function Admin() {
         </ul>
       </Partie>
 
-      <Partie id="controle" surTitre="En cas de doute" titre="Contrôler et protéger" phrase="Retrouver qui a changé quoi, et garder une copie des données.">
+      <Partie id="controle" surTitre="En cas de doute" titre="Contrôler et protéger" phrase="Voir qui s’est connecté, retrouver qui a changé quoi, et garder une copie des données.">
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-2">
+          <CollapsibleCard ouverte={connexions.echecs24h >= 5}
+            entete={<><h3 className="m-0 text-[19px] font-bold">Connexions récentes</h3><p className="m-0">Les 20 dernières tentatives : qui, quand, d’où. Après 5 essais ratés, le compte est mis en attente 15 minutes.</p></>}
+            detail={connexions.liste.length === 0 ? <p className="m-0 pt-2">Aucune connexion notée pour l’instant.</p> : (
+              <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0 pt-2">
+                {connexions.liste.map((c, i) => {
+                  const [ton, l] = ISSUE[c.reussie ? 'ok' : c.motif ?? 'mot_de_passe'] ?? ISSUE.mot_de_passe;
+                  return (
+                    <li key={i} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                      <span className="flex min-w-0 flex-col">
+                        <span className="font-semibold">{c.nom ?? c.identifiant}</span>
+                        <span className="text-sm text-ia-doux">{heureFr(c.le)}{c.ip ? ' · adresse ' + c.ip : ''}</span>
+                      </span>
+                      <StatusBadge ton={ton}>{l}</StatusBadge>
+                    </li>
+                  );
+                })}
+              </ul>
+            )} />
           <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Historique des changements</h3><p className="m-0">Les 15 derniers changements : qui, quoi, quand. L’ancienne valeur est toujours gardée.</p></>}
             detail={<Champs champs={journal.map((j) => ({ l: dateFr(j.le.toISOString().slice(0, 10)), v: (j.geste ?? j.action) + ' · ' + j.tableNom + ' ' + j.enregistrementId + ' · ' + j.auteur }))} />} />
           <CollapsibleCard entete={<><h3 className="m-0 text-[19px] font-bold">Sauvegarde</h3><p className="m-0">Une copie complète est faite chaque nuit sur le serveur. Vous pouvez aussi en télécharger une.</p></>}
@@ -60,6 +80,13 @@ function depuis(d: Date) {
   const j = Math.floor((Date.now() - d.getTime()) / 86400000);
   return j <= 0 ? 'Aujourd’hui' : j === 1 ? 'Hier' : 'Il y a ' + j + ' j';
 }
+
+/** Issue d'une tentative de connexion, toujours écrite (jamais la couleur seule). */
+const ISSUE: Record<string, [Ton, string]> = {
+  ok: ['ok', 'Connexion réussie'], mot_de_passe: ['ko', 'Refusée · mauvais mot de passe'], inconnu: ['ko', 'Refusée · identifiant inconnu'],
+  desactive: ['ko', 'Refusée · compte désactivé'], attente: ['alerte', 'Mise en attente · trop d’essais'],
+};
+const heureFr = (d: Date) => d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const PARTIES = [['acces', 'Gérer les accès'], ['donnees', 'Faire évoluer les données'], ['controle', 'Contrôler et protéger']] as const;
 

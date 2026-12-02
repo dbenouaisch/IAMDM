@@ -210,8 +210,22 @@ export const utilisateur = pgTable('utilisateur', {
   motDePasseHash: text('mot_de_passe_hash').notNull(),
   role: roleUtilisateur('role').notNull().default('utilisateur'),
   actif: boolean('actif').notNull().default(true),
+  /** Augmenté à chaque changement de mot de passe, de rôle ou d'accès : les sessions ouvertes avant deviennent invalides. */
+  versionSession: integer('version_session').notNull().default(0),
   ...trace,
 }, (t) => [uniqueIndex('utilisateur_identifiant_uk').on(t.identifiant)]);
+
+/** Journal des tentatives de connexion (réussies ou non) : sert à freiner les essais répétés et à repérer un accès suspect. */
+export const connexion = pgTable('connexion', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  identifiant: varchar('identifiant', { length: 120 }).notNull(),
+  idUtilisateur: integer('id_utilisateur').references(() => utilisateur.id),
+  reussie: boolean('reussie').notNull(),
+  motif: varchar('motif', { length: 40 }),
+  ip: varchar('ip', { length: 64 }),
+  navigateur: text('navigateur'),
+  le: timestamp('le', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('connexion_identifiant_ix').on(t.identifiant, t.le), index('connexion_ip_ix').on(t.ip, t.le), index('connexion_le_ix').on(t.le)]);
 
 export type Societe = typeof societe.$inferSelect;
 export type Boutique = typeof boutique.$inferSelect;

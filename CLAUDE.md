@@ -33,6 +33,7 @@ Changer le schéma : modifier `src/lib/db/schema.ts` → `npm run db:generer` �
 src/lib/regles/index.ts      Règles PURES (localisation, formats, complétude, « À faire », tri, recherche) — testées
 src/lib/serveur/gestes.ts    Les 5 gestes métier + corrections : 1 geste = 1 transaction + journal
 src/lib/serveur/comptes.ts   Comptes : création, mot de passe, activation (jamais le mot de passe au journal ; toujours 1 référent actif)
+src/lib/serveur/connexions.ts  Journal des connexions (table `connexion`) + frein : 5 échecs/compte ou 20/adresse IP en 15 min
 src/lib/serveur/lecture.ts   Lectures (le réseau est petit : tout est chargé, calculé côté serveur)
 src/lib/serveur/vues.ts      Mise en forme des listes (une « Ligne » par carte)
 src/lib/serveur/erreurs.ts   Refus métier + traduction des erreurs PostgreSQL en phrases simples
@@ -50,7 +51,8 @@ drizzle/0001_regles.sql      Règles portées par la base (voir plus bas)
 4. **Chaque écriture passe par un geste** de `gestes.ts`, dans une transaction, avec une ligne de `journal` (qui, quand, avant, après). Jamais d'écriture directe depuis une page.
 5. **Règle 10 (décision du 2 décembre 2026)** : plus de validation manuelle. Une fiche est *Complète* si ses champs obligatoires sont remplis et qu'elle n'a aucun point bloquant (`etatFiche`). Seules les fiches complètes servent au suivi.
 6. **N'invente jamais** un prix, une garantie ou une adresse de centre : données du projet uniquement, sinon « Information à compléter » (`INFO`).
-7. Textes : français, phrases courtes, chaleureux, sans jargon. Boutons à la première personne (« J'ouvre un centre »).
+7. **Sécurité des accès** : toute page ou action appelle `exigerSession` (routes `/api` : `sessionValide`), qui relit le compte en base et compare `version_session` à celle du jeton. Tout changement de mot de passe, de rôle ou d'accès augmente `version_session` (sessions ouvertes fermées). Chaque tentative de connexion est notée dans `connexion` (jamais le mot de passe) ; message d'échec toujours identique. En-têtes (CSP, etc.) dans `next.config.ts` : n'y ajouter une source externe qu'en connaissance de cause.
+8. Textes : français, phrases courtes, chaleureux, sans jargon. Boutons à la première personne (« J'ouvre un centre »).
 
 ## Norme UI (résumé — détail dans `docs/NORME-UI.md`)
 - Cartes par défaut, repliables (« Voir le détail » / « Réduire », `aria-expanded`) ; 1/2/3 colonnes (mobile/tablette/ordinateur) ; 5 à 7 blocs au plus.

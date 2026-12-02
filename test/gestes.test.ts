@@ -120,5 +120,35 @@ d('gestes sur une vraie base', () => {
     await expect(C.modifierCompte('test', ref.id, ref.id, { actif: false, role: 'referent', nom: 'Chef' })).rejects.toThrow(/propre compte/);
     const n = await C.modifierCompte('test', ref.id, u.id, { actif: false, role: 'utilisateur', nom: 'Marie' });
     expect(n.actif).toBe(false);
+    // Chaque changement de mot de passe, de rôle ou d'accès ferme les sessions ouvertes (version + 1) ; un simple renommage non.
+    expect(n.versionSession).toBe(3);
+    const r = await C.modifierCompte('test', ref.id, u.id, { actif: false, role: 'utilisateur', nom: 'Marie D.' });
+    expect(r.versionSession).toBe(3);
+  });
+
+  it('freine les essais de connexion répétés et les note sans mot de passe', async () => {
+    const K = await import('../src/lib/serveur/connexions');
+    const t0 = new Date();
+    expect(await K.attenteAvantEssai('paul', '10.0.0.1', t0)).toBe(0);
+    for (let i = 0; i < K.FREIN.parCompte; i++) await K.noterConnexion({ identifiant: 'paul', reussie: false, motif: 'mot_de_passe', ip: '10.0.0.1' });
+    const attente = await K.attenteAvantEssai('paul', '10.0.0.1');
+    expect(attente).toBeGreaterThan(0);
+    expect(attente).toBeLessThanOrEqual(K.FREIN.minutes);
+    // Les essais mis en attente ne prolongent pas l'attente ; un autre compte depuis une autre adresse n'est pas gêné.
+    await K.noterConnexion({ identifiant: 'paul', reussie: false, motif: 'attente', ip: '10.0.0.1' });
+    expect(await K.attenteAvantEssai('jeanne', '10.0.0.2')).toBe(0);
+    // Passé 15 minutes, on peut réessayer.
+    expect(await K.attenteAvantEssai('paul', '10.0.0.3', new Date(Date.now() + 16 * 60_000))).toBe(0);
+    // Par adresse : 20 échecs sur des comptes différents bloquent l'adresse, pas les autres.
+    for (let i = 0; i < K.FREIN.parAdresse; i++) await K.noterConnexion({ identifiant: 'essai' + i, reussie: false, motif: 'inconnu', ip: '10.0.0.9' });
+    expect(await K.attenteAvantEssai('nouveau', '10.0.0.9')).toBeGreaterThan(0);
+    expect(await K.attenteAvantEssai('nouveau', '10.0.0.8')).toBe(0);
+    // Une connexion réussie remet le compteur du compte à zéro.
+    await K.noterConnexion({ identifiant: 'paul', reussie: true, ip: '10.0.0.4' });
+    expect(await K.attenteAvantEssai('paul', '10.0.0.4')).toBe(0);
+    const { liste, echecs24h } = await K.dernieresConnexions(50);
+    expect(liste[0].reussie).toBe(true);
+    expect(echecs24h).toBe(K.FREIN.parCompte + 1 + K.FREIN.parAdresse);
+    expect(Object.keys(liste[0])).not.toContain('motDePasse');
   });
 });

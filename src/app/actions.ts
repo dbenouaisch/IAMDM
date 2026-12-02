@@ -1,11 +1,13 @@
 'use server';
 /** Actions serveur : chaque geste vérifie la session, valide la saisie (zod), puis appelle la couche métier. */
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import * as G from '@/lib/serveur/gestes';
 import * as C from '@/lib/serveur/comptes';
+import { attenteAvantEssai, noterConnexion } from '@/lib/serveur/connexions';
 import { messageErreur, Refus } from '@/lib/serveur/erreurs';
 import { exigerSession, auteurDe, ouvrirSession } from '@/lib/serveur/session';
 import { getDb, schema as S } from '@/lib/serveur/db';
@@ -40,12 +42,34 @@ async function executer(f: () => Promise<{ message: string; redirection?: string
 }
 
 // ---------- Connexion ----------
+/** Empreinte de leurre : un identifiant inconnu prend autant de temps qu'un vrai, on ne peut pas deviner qui existe. */
+let leurre: Promise<string> | null = null;
+
+/**
+ * Connexion. Chaque essai est noté (jamais le mot de passe). Après 5 échecs sur un compte ou 20 depuis une même adresse
+ * en 15 minutes, on fait attendre. Le message d'échec reste le même quoi qu'il arrive (compte inconnu, désactivé, mauvais mot de passe).
+ */
 export async function seConnecter(_: unknown, fd: FormData): Promise<Resultat> {
-  const identifiant = String(fd.get('identifiant') ?? '').trim().toLowerCase();
+  const identifiant = String(fd.get('identifiant') ?? '').trim().toLowerCase().slice(0, 120);
   const mdp = String(fd.get('motDePasse') ?? '');
+  const h = await headers();
+  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || null;
+  const navigateur = h.get('user-agent');
+  if (!identifiant || !mdp) return { ok: false, refus: 'Indiquez votre identifiant et votre mot de passe.' };
+
+  const attente = await attenteAvantEssai(identifiant, ip);
+  if (attente > 0) {
+    await noterConnexion({ identifiant, reussie: false, motif: 'attente', ip, navigateur });
+    return { ok: false, refus: 'Trop d’essais. Par sécurité, réessayez dans ' + attente + ' minute' + (attente > 1 ? 's' : '') + '. Mot de passe oublié ? Le référent peut vous en donner un nouveau.' };
+  }
   const [u] = await getDb().select().from(S.utilisateur).where(eq(S.utilisateur.identifiant, identifiant));
-  if (!u || !u.actif || !(await bcrypt.compare(mdp, u.motDePasseHash))) return { ok: false, refus: 'Identifiant ou mot de passe incorrect.' };
-  await ouvrirSession({ id: u.id, identifiant: u.identifiant, nom: u.nom, role: u.role });
+  const bon = await bcrypt.compare(mdp, u?.motDePasseHash ?? (await (leurre ??= bcrypt.hash('leurre-' + Math.random(), 12))));
+  if (!u || !u.actif || !bon) {
+    await noterConnexion({ identifiant, idUtilisateur: u?.id, reussie: false, motif: !u ? 'inconnu' : !u.actif ? 'desactive' : 'mot_de_passe', ip, navigateur });
+    return { ok: false, refus: 'Identifiant ou mot de passe incorrect.' };
+  }
+  await noterConnexion({ identifiant, idUtilisateur: u.id, reussie: true, ip, navigateur });
+  await ouvrirSession({ id: u.id, identifiant: u.identifiant, nom: u.nom, role: u.role }, u.versionSession);
   return { ok: true, message: 'Bienvenue.', redirection: '/' };
 }
 
@@ -160,6 +184,7 @@ export async function modifierCompte(_: unknown, fd: FormData): Promise<Resultat
   return executer(async () => {
     const v = lire(z.object({ id: ident, nom: txt, role, actif: z.enum(['oui', 'non']) }), fd);
     const u = await C.modifierCompte(auteurDe(s), s.id, v.id, { nom: v.nom, role: v.role, actif: v.actif === 'oui' });
+    if (u.id === s.id) await ouvrirSession({ id: u.id, identifiant: u.identifiant, nom: u.nom, role: u.role }, u.versionSession);
     return { message: 'Le compte de ' + u.nom + ' est à jour.' + (u.actif ? '' : ' Il ne peut plus se connecter.') };
   }, ['/admin']);
 }
@@ -168,8 +193,10 @@ export async function changerMonMotDePasse(_: unknown, fd: FormData): Promise<Re
   return executer(async () => {
     const v = lire(z.object({ actuel: z.string().min(1, 'Indiquez votre mot de passe actuel.'), nouveau: z.string().min(C.MDP_MIN, 'Au moins ' + C.MDP_MIN + ' caractères.'), confirmation: z.string() }), fd);
     if (v.nouveau !== v.confirmation) throw new Refus('Les deux saisies du nouveau mot de passe sont différentes.', { confirmation: 'Différent du nouveau mot de passe.' });
-    await C.changerMonMotDePasse(auteurDe(s), s.id, v.actuel, v.nouveau);
-    return { message: 'Votre mot de passe est changé. Utilisez-le à la prochaine connexion.' };
+    const u = await C.changerMonMotDePasse(auteurDe(s), s.id, v.actuel, v.nouveau);
+    // Vous restez connecté ici ; vos autres sessions (autre ordinateur, téléphone) sont fermées.
+    await ouvrirSession({ id: u.id, identifiant: u.identifiant, nom: u.nom, role: u.role }, u.versionSession);
+    return { message: 'Votre mot de passe est changé. Vous restez connecté ici ; ailleurs, il faudra vous reconnecter.' };
   }, ['/compte']);
 }
 export async function previsualiserImport(fd: FormData) {

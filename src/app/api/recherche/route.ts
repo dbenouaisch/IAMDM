@@ -1,9 +1,9 @@
 import { chargerReseau } from '@/lib/serveur/lecture';
-import { lireSession } from '@/lib/serveur/session';
+import { sessionValide } from '@/lib/serveur/session';
 import { correspond } from '@/lib/regles';
 export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
-  if (!(await lireSession())) return Response.json({ resultats: [] }, { status: 401 });
+  if (!(await sessionValide())) return Response.json({ resultats: [] }, { status: 401 });
   const q = new URL(req.url).searchParams.get('q') ?? '';
   if (q.trim().length < 2) return Response.json({ resultats: [] });
   const r = await chargerReseau();

@@ -1,9 +1,9 @@
 import { getDb, schema as S } from '@/lib/serveur/db';
-import { lireSession } from '@/lib/serveur/session';
+import { sessionValide } from '@/lib/serveur/session';
 export const dynamic = 'force-dynamic';
 /** Sauvegarde complète téléchargeable (référent). */
 export async function GET() {
-  const s = await lireSession();
+  const s = await sessionValide();
   if (s?.role !== 'referent') return new Response('Réservé au référent.', { status: 403 });
   const db = getDb();
   const [societes, boutiques, personnes, affectations, contrats, codes, kpi, journal] = await Promise.all([
