@@ -5,13 +5,14 @@ import { sessionValide } from '@/lib/serveur/session';
 import { TABLES_EXPORT } from '@/lib/serveur/tables-export';
 export const dynamic = 'force-dynamic';
 
-/** Export Excel (référent) : une table au choix (?table=personne) ou tout (?table=tout), un onglet par table + un « Lisez-moi ». */
+/** Export Excel (référent) : les tables cochées (?table=personne&table=boutique) ou tout (?table=tout), un onglet par table + un « Lisez-moi ». */
 export async function GET(req: Request) {
   const s = await sessionValide();
   if (s?.role !== 'referent') return new Response('Réservé au référent.', { status: 403 });
-  const choix = new URL(req.url).searchParams.get('table') ?? 'tout';
-  const tables = choix === 'tout' ? TABLES_EXPORT : TABLES_EXPORT.filter((t) => t.cle === choix);
-  if (!tables.length) return new Response('Table inconnue.', { status: 400 });
+  const choix = new URL(req.url).searchParams.getAll('table');
+  const tables = choix.includes('tout') ? TABLES_EXPORT : TABLES_EXPORT.filter((t) => choix.includes(t.cle));
+  if (!tables.length) return new Response('Cochez au moins une table à exporter.', { status: 400 });
+  const tout = tables.length === TABLES_EXPORT.length;
 
   const db = getDb();
   const wb = new ExcelJS.Workbook();
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
   lisez.getColumn(2).alignment = { wrapText: true, vertical: 'top' };
 
   const jour = new Date().toISOString().slice(0, 10);
-  const nom = 'referentiel-' + (choix === 'tout' ? 'complet' : tables[0].onglet.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-')) + '-' + jour + '.xlsx';
+  const nom = 'referentiel-' + (tout ? 'complet' : tables.length === 1 ? tables[0].onglet.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, '-') : tables.length + '-tables') + '-' + jour + '.xlsx';
   return new Response(new Uint8Array(await wb.xlsx.writeBuffer()), {
     headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${nom}"` },
   });

@@ -30,3 +30,7 @@ Texte de référence : document `claude/norme-ui-client.md` du projet claude.ai 
 - [ ] Testé en 375 px et 1440 px, sans défilement horizontal
 - [ ] Aucun prix, garantie ou adresse inventé
 - [ ] Textes courts, simples, rassurants, boutons à la première personne
+
+## Onglets fonctionnels et choix multiples
+- Une page qui mélange plusieurs usages (ex. Administration) se découpe en **onglets fonctionnels** (`Onglets`) : un onglet = un moment de l'histoire de l'utilisateur (« Au quotidien », « De temps en temps », « En cas de doute »). Ce sont de vrais liens (`?onglet=…`, `aria-current="page"`) : partageables, sans JavaScript, barre collante, 3 ou 4 onglets au plus, jamais de défilement horizontal.
+- Choisir plusieurs éléments = **cases à cocher**, jamais une liste déroulante. Chaque case est une carte cliquable (`<label>`) avec son nom, sa définition en une phrase et un repère chiffré ; cartes regroupées par famille dans un `fieldset`/`legend` avec une case de groupe à trois états (`indeterminate`). Toujours : « Je coche tout » / « Je décoche tout », un compteur annoncé (`aria-live`), un bouton qui dit ce qu'il va faire (« J'exporte 3 tables en Excel ») et qui reste inactif, avec une explication, tant que rien n'est coché.

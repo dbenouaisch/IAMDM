@@ -1,5 +1,5 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Formulaire, Champ, Case, ChampMotDePasse } from './Formulaire';
 import { Dialogue } from '../ui/Dialogue';
@@ -250,33 +250,73 @@ export function MonMotDePasse() {
   );
 }
 
-/** Export Excel : je choisis une table (ou tout), je vois à quoi elle sert, je télécharge. Simple lien GET : fonctionne même sans JavaScript. */
-export function ExportDonnees({ tables }: { tables: TableExport[] }) {
-  const [choix, setChoix] = useState('tout');
-  const t = tables.find((x) => x.cle === choix);
+/**
+ * Export Excel : des cases à cocher regroupées par famille, chacune avec sa définition et son nombre de lignes.
+ * Bonnes pratiques : fieldset/legend, case de groupe à trois états (indeterminate), compteur annoncé (aria-live),
+ * bouton qui dit ce qu'il va faire, formulaire GET natif (fonctionne sans JavaScript).
+ */
+export function ExportDonnees({ tables, groupes, lignes }: { tables: TableExport[]; groupes: { id: string; libelle: string; phrase: string }[]; lignes: Record<string, number> }) {
+  const [coches, setCoches] = useState<Set<string>>(() => new Set(tables.filter((t) => t.groupe === 'reseau').map((t) => t.cle)));
+  const basculer = (cles: string[], oui: boolean) => setCoches((c) => { const n = new Set(c); cles.forEach((k) => (oui ? n.add(k) : n.delete(k))); return n; });
+  const nb = coches.size, toutes = nb === tables.length;
   return (
-    <div className="flex flex-col gap-5 pt-2">
-      <form action="/api/export/excel" method="get" className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1.5 font-semibold" htmlFor="export-table">Ce que je veux exporter
-          <select id="export-table" name="table" className="saisie" value={choix} onChange={(e) => setChoix(e.target.value)}>
-            <option value="tout">Tout le référentiel (un onglet par table)</option>
-            {tables.map((x) => <option key={x.cle} value={x.cle}>{x.libelle}</option>)}
-          </select>
-        </label>
-        <p className="m-0 text-ia-doux" aria-live="polite">{t ? t.role : 'Les ' + tables.length + ' tables dans un seul fichier, avec un onglet « Lisez-moi » qui explique chacune.'}</p>
-        <button className="btn-secondaire self-start">J’exporte en Excel</button>
-      </form>
-      <div className="flex flex-col gap-2">
-        <h4 className="m-0 text-[17px] font-bold">À quoi sert chaque table</h4>
-        <dl className="m-0 flex flex-col divide-y divide-ia-bord">
-          {tables.map((x) => (
-            <div key={x.cle} className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:gap-4">
-              <dt className="font-semibold sm:w-52 sm:shrink-0">{x.libelle}</dt>
-              <dd className="m-0 text-ia-doux">{x.role}</dd>
-            </div>
-          ))}
-        </dl>
+    <form action="/api/export/excel" method="get" className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="m-0 font-semibold" aria-live="polite">{nb === 0 ? 'Aucune table cochée' : toutes ? 'Toutes les tables sont cochées' : nb + ' table' + (nb > 1 ? 's' : '') + ' sur ' + tables.length + ' cochée' + (nb > 1 ? 's' : '')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondaire" onClick={() => basculer(tables.map((t) => t.cle), true)} disabled={toutes}>Je coche tout</button>
+          <button type="button" className="btn-secondaire" onClick={() => basculer(tables.map((t) => t.cle), false)} disabled={nb === 0}>Je décoche tout</button>
+        </div>
       </div>
-    </div>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        {groupes.map((g) => {
+          const du = tables.filter((t) => t.groupe === g.id), cles = du.map((t) => t.cle);
+          const n = cles.filter((k) => coches.has(k)).length;
+          return (
+            <fieldset key={g.id} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
+              <legend className="mb-2.5 w-full p-0">
+                <CaseGroupe libelle={g.libelle} etat={n === 0 ? 'non' : n === cles.length ? 'oui' : 'partiel'} onChange={(oui) => basculer(cles, oui)} />
+                <span className="mt-0.5 block pl-8 text-sm text-ia-doux">{g.phrase}</span>
+              </legend>
+              {du.map((t) => (
+                <label key={t.cle} className="group flex cursor-pointer gap-3 rounded-ia border border-ia-bord bg-white p-4 transition-colors hover:border-ia-marine has-[:checked]:border-ia-marine has-[:checked]:bg-ia-gris">
+                  <input type="checkbox" name="table" value={t.cle} checked={coches.has(t.cle)} onChange={(e) => basculer([t.cle], e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-ia-marine" />
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="font-semibold text-ia-titre">{t.libelle}</span>
+                      <span className="text-sm tabular-nums text-ia-doux">{nbLignes(lignes[t.cle] ?? 0)}</span>
+                    </span>
+                    <span className="text-[15px] leading-snug text-ia-doux">{t.role}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-ia-gris pt-4 max-sm:sticky max-sm:bottom-0 max-sm:-mx-5 max-sm:bg-white/95 max-sm:px-5 max-sm:pb-4 max-sm:backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+        <p className="m-0 text-sm text-ia-doux">Un fichier Excel, un onglet par table, et un onglet « Lisez-moi » qui reprend ces définitions.</p>
+        <button className="btn-principal" disabled={nb === 0} aria-describedby={nb === 0 ? 'export-aide' : undefined}>
+          {nb === 0 ? 'J’exporte en Excel' : toutes ? 'J’exporte tout en Excel' : 'J’exporte ' + nb + ' table' + (nb > 1 ? 's' : '') + ' en Excel'}
+        </button>
+      </div>
+      {nb === 0 && <p id="export-aide" className="m-0 -mt-3 text-sm font-semibold text-ia-orange-texte sm:text-right">Cochez au moins une table.</p>}
+    </form>
   );
 }
+
+/** Case d'un groupe : cochée, décochée ou partielle (indeterminate, annoncé « mixte » par les lecteurs d'écran). */
+function CaseGroupe({ libelle, etat, onChange }: { libelle: string; etat: 'oui' | 'non' | 'partiel'; onChange: (oui: boolean) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = etat === 'partiel'; }, [etat]);
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      <input ref={ref} type="checkbox" checked={etat === 'oui'} onChange={() => onChange(etat !== 'oui')} className="h-5 w-5 accent-ia-marine" />
+      <span className="font-titre text-[18px] font-bold text-ia-titre">{libelle}</span>
+    </label>
+  );
+}
+
+const nbLignes = (n: number) => (n === 0 ? 'Vide' : n.toLocaleString('fr-FR') + ' ligne' + (n > 1 ? 's' : ''));
