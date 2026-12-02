@@ -1,0 +1,9 @@
+# Développement local uniquement : publie PostgreSQL sur 127.0.0.1:5432.
+# (Le réseau « interne » est isolé : la base rejoint aussi un réseau « local » pour être joignable.)
+# Usage : docker compose -f docker-compose.yml -f docker-compose.local.yml up -d db
+services:
+  db:
+    ports: ["127.0.0.1:5432:5432"]
+    networks: [interne, local]
+networks:
+  local: {}

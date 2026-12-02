@@ -1,0 +1,30 @@
+# Norme UI (v3, 2 décembre 2026) — mise en œuvre
+
+Texte de référence : document `claude/norme-ui-client.md` du projet claude.ai « Afnor v2 ». Couleurs : `claude/charte-couleurs.md`.
+
+| Exigence de la norme | Composant / fichier |
+|---|---|
+| Thème centralisé (orange #FF6701, marine #30395C, Raleway / Open Sans, coins 7 px, statuts) | `src/app/globals.css` (`@theme`) |
+| En-tête de page : titre + phrase d'usage (+ recherche générale « / ») | `PageHeader`, `RechercheGlobale` |
+| Bandeau d'indicateurs (1 à 3) | `KpiCard` dans `.grille` |
+| Cartes par défaut, repliables « Voir le détail / Réduire » (`aria-expanded`) | `Card`, `CollapsibleCard`, `Champs` |
+| Recherche sur chaque liste (accents ignorés, tous les mots) | `ListeInteractive` (+ `correspond`) |
+| Tri multi-critère ▲ → ▼ → retiré, rang affiché, « Effacer le tri », vides en fin | `ListeInteractive` (+ `trier`, `basculerCritere`) |
+| Bascule Cartes / Colonnes au-delà de 6 cartes, jamais sous 640 px, choix mémorisé | `ListeInteractive` (vue « Colonnes » = vrai tableau, `th scope="col"`, `aria-sort`) |
+| Menus collants intelligents (caché en descendant, retour en remontant, ombre) | `StickyHeader` + classes `.entete-collante`, `.outils-collants`, `.panneau-collant` |
+| Un seul bouton principal par écran, fixé en bas sur mobile | `PrimaryButton` (`fixeMobile`), `Formulaire` (`discret` pour les autres) |
+| Statuts écrits en toutes lettres, jamais la couleur seule | `StatusBadge` |
+| Information manquante → « Information à compléter » | `Champs`, constante `INFO` |
+| Refus affiché dans une fenêtre à fermer, saisie conservée | `Dialogue`, `Formulaire` |
+| Cibles ≥ 44 px, texte ≥ 16 px, WCAG AA, aucun défilement horizontal, animations réduites respectées | classes de `globals.css` ; vérifié en 375 px et 1440 px |
+
+## Checklist avant livraison
+- [ ] Message business visible immédiatement (en-tête + 1 à 3 indicateurs)
+- [ ] 7 blocs au plus au chargement
+- [ ] Cartes longues repliables
+- [ ] Recherche et tri multi-critère sur chaque liste
+- [ ] Bascule Cartes / Colonnes au-delà de 6 cartes, absente sur mobile
+- [ ] En-tête et barre d'outils collants
+- [ ] Testé en 375 px et 1440 px, sans défilement horizontal
+- [ ] Aucun prix, garantie ou adresse inventé
+- [ ] Textes courts, simples, rassurants, boutons à la première personne

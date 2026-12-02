@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/* Thème centralisé — charte Idéal Audition (claude/charte-couleurs.md). Aucune couleur codée en dur ailleurs. */
+@theme {
+  --color-ia-orange: #FF6701;
+  --color-ia-orange-texte: #C2410C;
+  --color-ia-orange-clair: #FFB27A;
+  --color-ia-marine: #30395C;
+  --color-ia-marine-fonce: #292E58;
+  --color-ia-nuit: #1E2333;
+  --color-ia-gris: #F1F2F6;
+  --color-ia-fond: #FAFBFD;
+  --color-ia-texte: #3B495B;
+  --color-ia-doux: #5B6678;
+  --color-ia-titre: #1E2534;
+  --color-ia-bord: #DDE0E8;
+  --color-ia-hero-texte: #D5D9E6;
+  --color-statut-ok-fond: #E3F4EA;
+  --color-statut-ok-texte: #14532D;
+  --color-statut-alerte-fond: #FFF1E6;
+  --color-statut-alerte-texte: #9A3412;
+  --color-statut-ko-fond: #FDE8E8;
+  --color-statut-ko-texte: #9B1C1C;
+  --font-titre: "Raleway", "Open Sans", sans-serif;
+  --font-texte: "Open Sans", system-ui, sans-serif;
+  --radius-ia: 7px;
+  --radius-hero: 14px;
+  --shadow-ia: 0 10px 30px rgba(30, 37, 52, 0.12);
+}
+
+@layer base {
+  html { scroll-padding-top: 96px; }
+  body { @apply bg-white font-texte text-base leading-relaxed text-ia-texte; }
+  h1, h2, h3 { @apply font-titre text-ia-titre; }
+  :focus-visible { outline: 3px solid var(--color-ia-orange); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+}
+
+@layer components {
+  .page { @apply mx-auto flex w-full max-w-[1200px] flex-col gap-7 px-4 pb-24 pt-6 sm:px-8 sm:pb-12; }
+  .grille { @apply grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3; }
+  .carte { @apply flex min-w-0 flex-col gap-3 rounded-ia border border-ia-bord bg-white p-5; }
+  .champ { @apply flex flex-col gap-1.5 font-semibold text-ia-titre; }
+  .champ small { @apply font-normal text-sm text-ia-doux; }
+  .saisie { @apply min-h-12 rounded-ia border border-ia-bord bg-white px-3.5 text-base font-normal text-ia-titre; }
+  .saisie:focus { @apply border-ia-marine outline-none ring-4 ring-ia-marine/15; }
+  .erreur { @apply text-sm font-semibold text-statut-ko-texte; }
+  .btn-principal { @apply inline-flex min-h-12 items-center justify-center rounded-ia bg-ia-orange px-6 font-titre text-[17px] font-bold text-white hover:brightness-95 disabled:opacity-60; }
+  .btn-secondaire { @apply inline-flex min-h-11 items-center justify-center rounded-ia border border-ia-marine bg-white px-4 font-semibold text-ia-marine hover:bg-ia-gris; }
+  .btn-lien { @apply inline-flex min-h-11 items-center gap-1.5 font-semibold text-ia-marine hover:underline; }
+  .pastille { @apply inline-flex min-h-11 items-center rounded-ia border border-ia-bord bg-white px-4 text-ia-titre hover:bg-ia-gris; }
+  .pastille[aria-pressed="true"] { @apply border-ia-marine bg-ia-marine font-semibold text-white; }
+  .ligne-champ { @apply flex justify-between gap-4 border-b border-ia-gris py-2; }
+  .ligne-champ > dt { @apply text-[15px] text-ia-doux; }
+  .ligne-champ > dd { @apply text-right text-ia-titre; }
+  .manque { @apply font-semibold text-ia-orange-texte; }
+  .deplie { animation: deplie 0.2s ease-out; }
+}
+@keyframes deplie { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Menus collants intelligents (norme UI v3) */
+.entete-collante { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+html[data-ombre] .entete-collante { box-shadow: 0 4px 18px rgba(30, 37, 52, 0.08); }
+html[data-defile="bas"] .entete-collante { transform: translateY(-100%); }
+.outils-collants { top: var(--hh, 64px); transition: top 0.25s ease; }
+html[data-defile="bas"] .outils-collants { top: 0; }
+html[data-ombre] .outils-collants { border-bottom: 1px solid var(--color-ia-bord); }
+.panneau-collant { top: calc(var(--hh, 64px) + 16px); transition: top 0.25s ease; }
+html[data-defile="bas"] .panneau-collant { top: 16px; }

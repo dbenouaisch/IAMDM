@@ -1,0 +1,37 @@
+# Modèle de données (MDM réseau) et où chaque règle est appliquée
+
+Source fonctionnelle : documents du projet claude.ai « Afnor v2 » (`claude/modele-donnees-reseau.md`, `claude/regles-metier.md`). Ce fichier décrit leur mise en œuvre dans ce code.
+
+## Tables (`src/lib/db/schema.ts`)
+| Table | Code métier (figé, jamais réutilisé) | Contenu |
+|---|---|---|
+| `societe` | `code` (séquence `societe_code_seq`) | Siège ou société franchisée (`type_societe` = `siege` \| `franchisee`), SIREN unique, adresse du siège social |
+| `boutique` | `code_boutique` (séquence ; reprise du N° du fichier 1–91, puis 92, 93…) | Centre : mode (`succursale` \| `franchise`), exploitant `id_societe`, adresse, CP, département, zone, région, téléphone, e-mail, fiche web |
+| `personne` | `matricule` (séquence) | Collaborateur : fonction (métier), qualification, e-mail. **Pas d'employeur** : il se déduit des affectations |
+| `affectation` | `id` | Personne ↔ centre, employeur, rôle, gérant principal, dates |
+| `contrat` | `id` | Contrat de franchise daté : centre, société, référence, type |
+| `kpi_boutique` | (centre, indicateur, période) | Indicateurs par centre et par période |
+| `referentiel_code` | (`domaine`, `code`) | Listes de choix ; `systeme` = valeur utilisée par les règles |
+| `journal` | `id` | Historique : table, id, action, geste, avant, après, auteur, date |
+| `utilisateur` | `identifiant` | Comptes, rôle `referent` \| `utilisateur` |
+
+Valeurs codées : clé étrangère composite (`*_domaine`, code) vers `referentiel_code`, avec un CHECK qui fige le domaine. Valeurs figées (`type_societe`, `mode_exploitation`, `zone`) : types énumérés PostgreSQL.
+Traçabilité sur toutes les tables : `cree_le`, `modifie_le` (mis à jour par déclencheur), `modifie_par`.
+
+## Règles d'intégrité → mise en œuvre
+| # | Règle | Où |
+|---|---|---|
+| 1 | Succursale → Siège ; franchise → société franchisée | `gestes.ts` (`ouvrirCentre`, `corrigerCentre`), contrôle « À faire » `controleRattachement` |
+| 2 | Franchise : un seul contrat actif à une date | Contrainte d'exclusion `contrat_sans_chevauchement` ; cession `changerExploitant` |
+| 3 | Un seul gérant principal à une date | Contrainte `affectation_un_gerant_principal` ; remplacement automatique dans `ajouterPersonne` ; « À faire » si absent |
+| 4 | Employeur = Siège (succursale) ou exploitant (franchise) | `ajouterPersonne` (employeur = `boutique.id_societe`) ; « À faire » si incohérent après cession |
+| 5 | Pas de chevauchement d'affectations (même personne, même centre) | Contrainte `affectation_sans_chevauchement` |
+| 6 | Cession : clôture la veille, nouveau contrat, historique | `changerExploitant` (transaction + journal) |
+| 7 | Qualification si requise | Champ `personne.qualification`, filtre « Qualification à compléter » |
+| 8 | Département, zone, région déduits du code postal | `deduireLocalisation` (testé), appliqué à chaque saisie et à l'import |
+| 9 | Ajouter une valeur ne change pas la structure | `referentiel_code` + Administration → Listes de choix |
+| 10 | Seules les fiches complètes servent au suivi (décision du 2 décembre 2026) | `etatFiche` (calculé, jamais saisi) ; badge Complète / À compléter |
+| 11 | Aucune suppression, identifiants stables | Déclencheurs `*_sans_suppression` et `*_code_fige` ; journal non modifiable |
+
+## Ouverture vers le module qualité
+Points de connexion : `boutique.id` (centre audité), `societe.id` (titulaire de certificat), `personne.id` (auditeur, responsable d'action), `affectation` datée (qui était en poste le jour de l'audit), `referentiel_code` (nouveaux domaines), `kpi_boutique`.

@@ -1,0 +1,77 @@
+/**
+ * Test d'intégration sur une vraie base PostgreSQL (ignoré si TEST_DATABASE_URL n'est pas défini).
+ *   TEST_DATABASE_URL=postgres://mdm:mdm@localhost:5432/mdm_test npm test
+ */
+import { describe, it, expect, beforeAll } from 'vitest';
+import { Pool } from 'pg';
+
+const URL_TEST = process.env.TEST_DATABASE_URL;
+const d = URL_TEST ? describe : describe.skip;
+
+d('gestes sur une vraie base', () => {
+  let G: typeof import('../src/lib/serveur/gestes');
+  let pool: Pool;
+  const q = async (s: string, p: unknown[] = []) => (await pool.query(s, p)).rows;
+  beforeAll(async () => {
+    process.env.DATABASE_URL = URL_TEST;
+    pool = new Pool({ connectionString: URL_TEST });
+    await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
+    const { drizzle } = await import('drizzle-orm/node-postgres');
+    const { migrate } = await import('drizzle-orm/node-postgres/migrator');
+    await migrate(drizzle(pool), { migrationsFolder: './drizzle' });
+    await pool.query(`INSERT INTO referentiel_code (domaine, code, libelle, systeme) VALUES
+      ('statut_centre','actif','Actif',true),('statut_centre','en_ouverture','En ouverture',true),('statut_centre','ferme','Fermé',true),
+      ('statut_societe','actif','Active',true),('statut_personne','actif','Active',true),('fonction','audioprothesiste','Audioprothésiste',false),
+      ('role','gerant','Gérant',true),('role','collaborateur','Collaborateur',true),('type_contrat','franchise','Contrat de franchise',true)`);
+    await pool.query(`INSERT INTO societe (code, raison_sociale, type_societe) VALUES (1,'Siège','siege')`);
+    await pool.query(`SELECT setval('societe_code_seq', 1)`);
+    G = await import('../src/lib/serveur/gestes');
+  });
+
+  it('ouvre, cède, compose l’équipe et ferme un centre, avec journal', async () => {
+    const a = await G.enregistrerSociete('test', null, { raisonSociale: 'Audition Est SAS', typeSociete: 'franchisee', siren: '123 456 789' });
+    const b = await G.enregistrerSociete('test', null, { raisonSociale: 'Audition Ouest SAS', typeSociete: 'franchisee' });
+    expect(a.code).toBe(2);
+    await expect(G.enregistrerSociete('test', null, { raisonSociale: 'Autre', typeSociete: 'siege' })).rejects.toThrow();
+
+    const { codeBoutique } = await G.ouvrirCentre('test', { nomBoutique: 'Chelles', modeExploitation: 'franchise', adresse: '13 Avenue du Marechal Foch', codePostal: '77500', ville: 'CHELLES', idSociete: a.id, dateOuverture: '2025-01-01' });
+    const [bq] = await q('SELECT * FROM boutique WHERE code_boutique=$1', [codeBoutique]);
+    expect(bq.zone).toBe('Île-de-France'); expect(bq.ville).toBe('Chelles'); expect(bq.departement).toBe('77');
+    expect((await q('SELECT * FROM contrat WHERE id_boutique=$1', [bq.id])).length).toBe(1);
+
+    // Succursale exploitée par une franchisée : refusé.
+    await expect(G.ouvrirCentre('test', { nomBoutique: 'X', modeExploitation: 'franchise', adresse: 'a', codePostal: '75001', ville: 'Paris', idSociete: 1, dateOuverture: '2025-01-01' })).rejects.toThrow(/franchisée/);
+
+    // Équipe : gérant principal puis remplacement.
+    const g1 = await G.ajouterPersonne('test', { codeBoutique, nouvelle: { nom: 'martin', prenom: 'anne', fonction: 'audioprothesiste' }, role: 'collaborateur', estPrincipal: true, dateDebut: '2025-01-01' });
+    const g2 = await G.ajouterPersonne('test', { codeBoutique, nouvelle: { nom: 'durand', prenom: 'paul', fonction: 'audioprothesiste' }, role: 'collaborateur', estPrincipal: true, dateDebut: '2025-06-01' });
+    const [ancien] = await q('SELECT * FROM affectation WHERE id=$1', [g1.idAffectation]);
+    expect(ancien.date_fin).toBeTruthy(); expect(ancien.role).toBe('gerant');
+    // Même personne, même période : refusé par la base.
+    const [p2] = await q('SELECT id_personne FROM affectation WHERE id=$1', [g2.idAffectation]);
+    await expect(G.ajouterPersonne('test', { codeBoutique, idPersonne: p2.id_personne, role: 'collaborateur', estPrincipal: false, dateDebut: '2025-07-01' })).rejects.toMatchObject({ cause: { constraint: 'affectation_sans_chevauchement' } });
+
+    // Cession : l'ancien contrat se termine la veille, l'employeur reste à mettre à jour.
+    const r = await G.changerExploitant('test', { codeBoutique, idSociete: b.id, dateReprise: '2026-03-01' });
+    expect(r.aMettreAJour).toBe(1);
+    const cs = await q('SELECT date_debut::text, date_fin::text FROM contrat WHERE id_boutique=$1 ORDER BY date_debut', [bq.id]);
+    expect(cs).toEqual([{ date_debut: '2025-01-01', date_fin: '2026-02-28' }, { date_debut: '2026-03-01', date_fin: null }]);
+    await expect(G.changerExploitant('test', { codeBoutique, idSociete: b.id, dateReprise: '2026-04-01' })).rejects.toThrow(/exploitant actuel/);
+
+    // Corriger : passer en succursale avec un contrat en cours est refusé.
+    await expect(G.corrigerCentre('test', codeBoutique, { modeExploitation: 'succursale' })).rejects.toThrow(/contrat/);
+    const n = await G.corrigerCentre('test', codeBoutique, { codePostal: '75014', telephone: '0143205091' });
+    expect(n.zone).toBe('Paris'); expect(n.telephone).toBe('01 43 20 50 91');
+
+    // Fermeture : postes et contrat terminés, rien supprimé.
+    const f = await G.fermerCentre('test', { codeBoutique, dateFermeture: '2026-12-31' });
+    expect(f).toEqual({ postes: 1, contrats: 1 });
+    expect((await q('SELECT statut FROM boutique WHERE code_boutique=$1', [codeBoutique]))[0].statut).toBe('ferme');
+
+    // Aucune suppression, codes figés, journal complet.
+    await expect(pool.query('DELETE FROM boutique WHERE code_boutique=$1', [codeBoutique])).rejects.toThrow(/Suppression interdite/);
+    await expect(pool.query('UPDATE boutique SET code_boutique=999 WHERE code_boutique=$1', [codeBoutique])).rejects.toThrow(/ne change jamais/);
+    const j = await q('SELECT geste, count(*)::int n FROM journal GROUP BY geste ORDER BY geste');
+    expect(j.map((x) => x.geste)).toEqual(['ajouter_personne', 'changer_exploitant', 'corriger', 'fermer_centre', 'ouvrir_centre', 'societe']);
+  });
+});

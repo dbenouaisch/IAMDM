@@ -1,0 +1,90 @@
+# Référentiel du réseau — déploiement sur VPS OVH.
+# Lancer :  cp .env.example .env  (puis remplir)  &&  docker compose up -d --build
+name: iamdm
+
+services:
+  # Base de données dédiée : seule sur le réseau interne, jamais exposée sur Internet.
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mdm}
+      POSTGRES_USER: ${POSTGRES_USER:-mdm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Renseignez POSTGRES_PASSWORD dans .env}
+    volumes:
+      - donnees_db:/var/lib/postgresql/data
+    networks: [interne]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    shm_size: 256mb
+
+  # Applique les migrations SQL et installe les données de départ (idempotent), puis s'arrête.
+  installation:
+    build: { context: ., target: outils }
+    restart: "no"
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-mdm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mdm}
+      ADMIN_IDENTIFIANT: ${ADMIN_IDENTIFIANT:-}
+      ADMIN_MOT_DE_PASSE: ${ADMIN_MOT_DE_PASSE:-}
+      ADMIN_NOM: ${ADMIN_NOM:-Référent}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [interne]
+
+  app:
+    build: { context: ., target: app }
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-mdm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-mdm}
+      SESSION_SECRET: ${SESSION_SECRET:?Renseignez SESSION_SECRET dans .env}
+    depends_on:
+      db: { condition: service_healthy }
+      installation: { condition: service_completed_successfully }
+    networks: [interne, web]
+
+  # HTTPS automatique (Let's Encrypt) devant l'application.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAINE: ${DOMAINE:?Renseignez DOMAINE dans .env}
+      EMAIL_ACME: ${EMAIL_ACME:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    networks: [web]
+
+  # Sauvegarde de la base chaque nuit (2 h 30), gardée 14 jours dans ./sauvegardes.
+  sauvegarde:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-mdm}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-mdm}
+      HEURE: ${SAUVEGARDE_HEURE:-02:30}
+      JOURS: ${SAUVEGARDE_JOURS:-14}
+      TZ: Europe/Paris
+    volumes:
+      - ./sauvegardes:/sauvegardes
+      - ./deploy/sauvegarde.sh:/sauvegarde.sh:ro
+    entrypoint: ["sh", "/sauvegarde.sh"]
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [interne]
+
+networks:
+  interne: { internal: true }
+  web: {}
+
+volumes:
+  donnees_db:
+  caddy_data:
+  caddy_config:
