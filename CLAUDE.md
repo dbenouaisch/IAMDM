@@ -32,6 +32,7 @@ Changer le schéma : modifier `src/lib/db/schema.ts` → `npm run db:generer` �
 ```
 src/lib/regles/index.ts      Règles PURES (localisation, formats, complétude, « À faire », tri, recherche) — testées
 src/lib/serveur/gestes.ts    Les 5 gestes métier + corrections : 1 geste = 1 transaction + journal
+src/lib/serveur/comptes.ts   Comptes : création, mot de passe, activation (jamais le mot de passe au journal ; toujours 1 référent actif)
 src/lib/serveur/lecture.ts   Lectures (le réseau est petit : tout est chargé, calculé côté serveur)
 src/lib/serveur/vues.ts      Mise en forme des listes (une « Ligne » par carte)
 src/lib/serveur/erreurs.ts   Refus métier + traduction des erreurs PostgreSQL en phrases simples
@@ -65,5 +66,4 @@ drizzle/0001_regles.sql      Règles portées par la base (voir plus bas)
 ## Ce qui reste à faire (pistes)
 - Module qualité Afnor (audits, certificats, écarts, actions) sur `boutique.id`, `societe.id`, `personne.id`, `affectation` datée, `kpi_boutique`.
 - Écran de saisie des indicateurs (`kpi_boutique`) et des contrats terminés à corriger.
-- Désactivation d'un compte et changement de mot de passe depuis l'Administration (aujourd'hui : `npm run utilisateur`).
 - Hébergement : nom de domaine définitif à renseigner (`DOMAINE`).

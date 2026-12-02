@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Formulaire, Champ, Case } from './Formulaire';
 import { Dialogue } from '../ui/Dialogue';
+import { StatusBadge } from '../ui/StatusBadge';
 import * as A from '@/app/actions';
 
 type Apercu = Extract<Awaited<ReturnType<typeof A.previsualiserImport>>, { ok: true }>;
@@ -80,12 +81,86 @@ export function ListeCodes({ domaine, libelle, codes }: { domaine: string; libel
   );
 }
 
-export function NouvelUtilisateur() {
+export function NouvelUtilisateur({ retour, apres }: { retour?: React.ReactNode; apres?: () => void }) {
   return (
-    <Formulaire action={A.creerUtilisateur} bouton="Je crée le compte" discret>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Champ libelle="Nom affiché" nom="nom" requis /><Champ libelle="Identifiant" nom="identifiant" requis autoComplete="off" /></div>
-      <Champ libelle="Rôle" nom="role" requis defaut="utilisateur" options={[{ v: 'utilisateur', l: 'Utilisateur (les 5 gestes)' }, { v: 'referent', l: 'Référent (et l’administration)' }]} />
-      <Champ libelle="Mot de passe provisoire" nom="motDePasse" type="password" requis autoComplete="new-password" aide="10 caractères minimum" />
+    <Formulaire action={A.creerUtilisateur} bouton="Je crée le compte" discret secondaire={retour} apres={apres}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Champ libelle="Nom affiché" nom="nom" requis /><Champ libelle="Identifiant" nom="identifiant" requis autoComplete="off" aide="Pour se connecter. Ex. : marie.dupont" /></div>
+      <Champ libelle="Rôle" nom="role" requis defaut="utilisateur" options={[{ v: 'utilisateur', l: 'Utilisateur (les gestes du quotidien)' }, { v: 'referent', l: 'Référent (et l’administration)' }]} />
+      <Champ libelle="Mot de passe provisoire" nom="motDePasse" type="password" requis autoComplete="new-password" aide="10 caractères minimum. La personne pourra le changer dans « Mon compte »." />
+    </Formulaire>
+  );
+}
+
+export type CompteVue = { id: number; identifiant: string; nom: string; role: 'referent' | 'utilisateur'; actif: boolean; moi: boolean };
+
+/** Gestion des comptes : ajouter, changer un mot de passe, modifier le rôle, désactiver (jamais supprimer). */
+export function Comptes({ comptes }: { comptes: CompteVue[] }) {
+  const [ajout, setAjout] = useState(false);
+  return (
+    <div className="flex flex-col gap-4 pt-2">
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">{comptes.map((c) => <LigneCompte key={c.id} c={c} />)}</ul>
+      {ajout ? (
+        <div className="flex flex-col gap-3 rounded-ia border border-ia-bord p-4">
+          <h3 className="m-0 text-[17px] font-bold">Nouvel utilisateur</h3>
+          <NouvelUtilisateur retour={<button type="button" className="btn-lien" onClick={() => setAjout(false)}>Annuler</button>} />
+        </div>
+      ) : <button type="button" className="btn-secondaire self-start" onClick={() => setAjout(true)}>J’ajoute un utilisateur</button>}
+    </div>
+  );
+}
+
+function LigneCompte({ c }: { c: CompteVue }) {
+  const [mode, setMode] = useState<null | 'mdp' | 'modif'>(null);
+  const fermer = <button type="button" className="btn-lien" onClick={() => setMode(null)}>Annuler</button>;
+  const cache = <input type="hidden" name="id" value={c.id} />;
+  return (
+    <li className={'flex flex-col gap-3 rounded-ia border border-ia-bord p-4 ' + (c.actif ? '' : 'bg-ia-fond')}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold text-ia-titre">{c.nom}{c.moi && <span className="font-normal text-ia-doux"> · vous</span>}</span>
+          <span className="text-[15px] text-ia-doux">Identifiant : {c.identifiant}</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge ton={c.role === 'referent' ? 'alerte' : 'neutre'}>{c.role === 'referent' ? 'Référent' : 'Utilisateur'}</StatusBadge>
+          <StatusBadge ton={c.actif ? 'ok' : 'ko'}>{c.actif ? 'Actif' : 'Désactivé'}</StatusBadge>
+        </div>
+        {!mode && (
+          <div className="flex flex-wrap gap-x-4">
+            <button type="button" className="btn-lien" onClick={() => setMode('mdp')}>Je change le mot de passe</button>
+            <button type="button" className="btn-lien" onClick={() => setMode('modif')}>Je modifie le compte</button>
+          </div>
+        )}
+      </div>
+      {mode === 'mdp' && (
+        <Formulaire action={A.definirMotDePasse} bouton="J’enregistre le mot de passe" discret secondaire={fermer} className="deplie border-t border-ia-gris pt-3" apres={() => setMode(null)}>
+          {cache}
+          <Champ libelle={'Nouveau mot de passe de ' + c.nom} nom="motDePasse" type="password" requis autoComplete="new-password" aide="10 caractères minimum. Transmettez-le de vive voix, jamais par e-mail." />
+        </Formulaire>
+      )}
+      {mode === 'modif' && (
+        <Formulaire action={A.modifierCompte} bouton="J’enregistre" discret secondaire={fermer} className="deplie border-t border-ia-gris pt-3" apres={() => setMode(null)}>
+          {cache}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Champ libelle="Nom affiché" nom="nom" requis defaut={c.nom} />
+            <Champ libelle="Rôle" nom="role" requis defaut={c.role} options={[{ v: 'utilisateur', l: 'Utilisateur' }, { v: 'referent', l: 'Référent' }]} />
+            <Champ libelle="Accès" nom="actif" requis defaut={c.actif ? 'oui' : 'non'} options={[{ v: 'oui', l: 'Actif : peut se connecter' }, { v: 'non', l: 'Désactivé : ne peut plus se connecter' }]} />
+          </div>
+          <p className="m-0 text-[15px] text-ia-doux">Un compte n’est jamais supprimé : on le désactive, et son historique reste.</p>
+        </Formulaire>
+      )}
+    </li>
+  );
+}
+
+/** Chacun change son propre mot de passe (page « Mon compte »). */
+export function MonMotDePasse() {
+  return (
+    <Formulaire action={A.changerMonMotDePasse} bouton="Je change mon mot de passe">
+      <Champ libelle="Mot de passe actuel" nom="actuel" type="password" requis autoComplete="current-password" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Champ libelle="Nouveau mot de passe" nom="nouveau" type="password" requis autoComplete="new-password" aide="10 caractères minimum" />
+        <Champ libelle="Nouveau mot de passe, encore une fois" nom="confirmation" type="password" requis autoComplete="new-password" />
+      </div>
     </Formulaire>
   );
 }

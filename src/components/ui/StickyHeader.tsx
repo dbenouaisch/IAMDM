@@ -44,7 +44,8 @@ export function StickyHeader({ nom, referent, nbAFaire }: { nom: string; referen
         <div className={(menu ? 'flex' : 'hidden') + ' w-full items-center gap-3 pb-2 text-[15px] sm:ml-auto sm:flex sm:w-auto sm:pb-0'}>
           {referent && <Link href="/admin" aria-current={actif('/admin') ? 'page' : undefined} className={'inline-flex min-h-11 items-center gap-1.5 ' + (actif('/admin') ? 'font-semibold text-ia-marine' : 'text-ia-doux hover:text-ia-marine')}>
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2" /><path d="M7 9V6a3 3 0 0 1 6 0v3" /></svg>Administration</Link>}
-          <span className="hidden text-ia-doux md:inline">{nom}</span>
+          <Link href="/compte" aria-current={actif('/compte') ? 'page' : undefined} title="Mon compte : changer mon mot de passe" className={'inline-flex min-h-11 items-center ' + (actif('/compte') ? 'font-semibold text-ia-marine' : 'text-ia-doux hover:text-ia-marine')}>
+            <span className="md:hidden">Mon compte</span><span className="hidden md:inline">{nom}</span></Link>
           <form action="/deconnexion" method="post"><button className="btn-lien text-[15px]">Je me déconnecte</button></form>
         </div>
       </nav>

@@ -11,7 +11,7 @@ import {
 
 type Auteur = string;
 
-async function journaliser(tx: Tx, auteur: Auteur, tableNom: string, id: string | number, action: string, geste: string, avant: unknown, apres: unknown) {
+export async function journaliser(tx: Tx, auteur: Auteur, tableNom: string, id: string | number, action: string, geste: string, avant: unknown, apres: unknown) {
   await tx.insert(S.journal).values({ tableNom, enregistrementId: String(id), action, geste, avant: avant ?? null, apres: apres ?? null, auteur });
 }
 

@@ -2,6 +2,8 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
+import { eq } from 'drizzle-orm';
+import { getDb, schema as S } from './db';
 
 export type Session = { id: number; identifiant: string; nom: string; role: 'referent' | 'utilisateur' };
 export const COOKIE = 'mdm_session';
@@ -22,10 +24,17 @@ export async function lireSession(): Promise<Session | null> {
   if (!j) return null;
   try { const { payload } = await jwtVerify(j, cle()); return payload as unknown as Session; } catch { return null; }
 }
-/** À appeler dans chaque page et action protégée. */
+/**
+ * À appeler dans chaque page et action protégée.
+ * Relit le compte en base : un compte désactivé est refusé tout de suite, un changement de rôle s'applique tout de suite.
+ */
 export async function exigerSession(role?: 'referent'): Promise<Session> {
-  const s = await lireSession();
-  if (!s) redirect('/connexion');
+  const lu = await lireSession();
+  if (!lu) redirect('/connexion');
+  const [u] = await getDb().select({ id: S.utilisateur.id, identifiant: S.utilisateur.identifiant, nom: S.utilisateur.nom, role: S.utilisateur.role, actif: S.utilisateur.actif })
+    .from(S.utilisateur).where(eq(S.utilisateur.id, lu.id));
+  if (!u || !u.actif) redirect('/connexion');
+  const s: Session = { id: u.id, identifiant: u.identifiant, nom: u.nom, role: u.role };
   if (role && s.role !== role) redirect('/');
   return s;
 }

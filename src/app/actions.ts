@@ -5,6 +5,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import * as G from '@/lib/serveur/gestes';
+import * as C from '@/lib/serveur/comptes';
 import { messageErreur, Refus } from '@/lib/serveur/erreurs';
 import { exigerSession, auteurDe, ouvrirSession } from '@/lib/serveur/session';
 import { getDb, schema as S } from '@/lib/serveur/db';
@@ -136,13 +137,40 @@ export async function enregistrerCode(_: unknown, fd: FormData): Promise<Resulta
     return { message: 'La liste de choix est à jour.' };
   }, ['/admin']);
 }
+// ---------- Comptes ----------
+const role = z.enum(['referent', 'utilisateur']);
 export async function creerUtilisateur(_: unknown, fd: FormData): Promise<Resultat> {
-  await exigerSession('referent');
+  const s = await exigerSession('referent');
   return executer(async () => {
-    const v = lire(z.object({ identifiant: txt.min(3, 'Au moins 3 caractères.').toLowerCase(), nom: txt.min(1), role: z.enum(['referent', 'utilisateur']), motDePasse: z.string().min(10, 'Au moins 10 caractères.') }), fd);
-    await getDb().insert(S.utilisateur).values({ identifiant: v.identifiant, nom: v.nom, role: v.role, motDePasseHash: await bcrypt.hash(v.motDePasse, 12) });
-    return { message: 'Le compte de ' + v.nom + ' est créé. Transmettez-lui son mot de passe de vive voix.' };
+    const v = lire(z.object({ identifiant: txt.min(3, 'Au moins 3 caractères.'), nom: txt.min(1, 'Indiquez le nom.'), role, motDePasse: z.string().min(C.MDP_MIN, 'Au moins ' + C.MDP_MIN + ' caractères.') }), fd);
+    await C.creerCompte(auteurDe(s), v);
+    return { message: 'Le compte de ' + v.nom + ' est créé. Transmettez-lui son identifiant et son mot de passe de vive voix.' };
   }, ['/admin']);
+}
+export async function definirMotDePasse(_: unknown, fd: FormData): Promise<Resultat> {
+  const s = await exigerSession('referent');
+  return executer(async () => {
+    const v = lire(z.object({ id: ident, motDePasse: z.string().min(C.MDP_MIN, 'Au moins ' + C.MDP_MIN + ' caractères.') }), fd);
+    const u = await C.definirMotDePasse(auteurDe(s), v.id, v.motDePasse);
+    return { message: 'Le mot de passe de ' + u.nom + ' est changé. Transmettez-le-lui de vive voix.' };
+  }, ['/admin']);
+}
+export async function modifierCompte(_: unknown, fd: FormData): Promise<Resultat> {
+  const s = await exigerSession('referent');
+  return executer(async () => {
+    const v = lire(z.object({ id: ident, nom: txt, role, actif: z.enum(['oui', 'non']) }), fd);
+    const u = await C.modifierCompte(auteurDe(s), s.id, v.id, { nom: v.nom, role: v.role, actif: v.actif === 'oui' });
+    return { message: 'Le compte de ' + u.nom + ' est à jour.' + (u.actif ? '' : ' Il ne peut plus se connecter.') };
+  }, ['/admin']);
+}
+export async function changerMonMotDePasse(_: unknown, fd: FormData): Promise<Resultat> {
+  const s = await exigerSession();
+  return executer(async () => {
+    const v = lire(z.object({ actuel: z.string().min(1, 'Indiquez votre mot de passe actuel.'), nouveau: z.string().min(C.MDP_MIN, 'Au moins ' + C.MDP_MIN + ' caractères.'), confirmation: z.string() }), fd);
+    if (v.nouveau !== v.confirmation) throw new Refus('Les deux saisies du nouveau mot de passe sont différentes.', { confirmation: 'Différent du nouveau mot de passe.' });
+    await C.changerMonMotDePasse(auteurDe(s), s.id, v.actuel, v.nouveau);
+    return { message: 'Votre mot de passe est changé. Utilisez-le à la prochaine connexion.' };
+  }, ['/compte']);
 }
 export async function previsualiserImport(fd: FormData) {
   await exigerSession('referent');

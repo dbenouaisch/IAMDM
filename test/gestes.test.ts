@@ -94,4 +94,31 @@ d('gestes sur une vraie base', () => {
     const [fin] = await q('SELECT date_fin::text FROM affectation WHERE id=$1', [a.idAffectation]);
     expect(fin.date_fin).toBe('2025-12-31');
   });
+
+  it('gère les comptes : création, mots de passe, désactivation, dernier référent', async () => {
+    const C = await import('../src/lib/serveur/comptes');
+    const bcrypt = (await import('bcryptjs')).default;
+    const ref = await C.creerCompte('test', { identifiant: 'Chef', nom: 'Chef', role: 'referent', motDePasse: 'motdepasse-1' });
+    expect(ref.identifiant).toBe('chef');
+    await expect(C.creerCompte('test', { identifiant: 'chef', nom: 'Autre', role: 'utilisateur', motDePasse: 'motdepasse-1' })).rejects.toThrow(/déjà pris/);
+    await expect(C.creerCompte('test', { identifiant: 'court', nom: 'X', role: 'utilisateur', motDePasse: 'court' })).rejects.toThrow(/10 caractères/);
+    const u = await C.creerCompte('test', { identifiant: 'marie', nom: 'Marie', role: 'utilisateur', motDePasse: 'motdepasse-1' });
+    // Le référent redéfinit un mot de passe.
+    await C.definirMotDePasse('test', u.id, 'nouveau-secret-2');
+    const [h] = await q('SELECT mot_de_passe_hash FROM utilisateur WHERE id=$1', [u.id]);
+    expect(await bcrypt.compare('nouveau-secret-2', h.mot_de_passe_hash)).toBe(true);
+    // Chacun change le sien, avec l'actuel.
+    await expect(C.changerMonMotDePasse('test', u.id, 'faux-mot-de-passe', 'encore-autre-3')).rejects.toThrow(/actuel/);
+    await C.changerMonMotDePasse('test', u.id, 'nouveau-secret-2', 'encore-autre-3');
+    // Jamais le mot de passe ni son empreinte dans le journal.
+    const j = await q("SELECT avant::text, apres::text FROM journal WHERE table_nom='utilisateur'");
+    expect(j.length).toBeGreaterThan(0);
+    expect(j.some((l) => /\$2[aby]\$|nouveau-secret|encore-autre|motdepasse/.test((l.avant ?? '') + (l.apres ?? '')))).toBe(false);
+    // Le dernier référent actif ne peut être ni désactivé ni rétrogradé ; on ne se désactive pas soi-même.
+    await expect(C.modifierCompte('test', u.id, ref.id, { actif: false, role: 'referent', nom: 'Chef' })).rejects.toThrow(/dernier référent/);
+    await expect(C.modifierCompte('test', u.id, ref.id, { actif: true, role: 'utilisateur', nom: 'Chef' })).rejects.toThrow(/dernier référent/);
+    await expect(C.modifierCompte('test', ref.id, ref.id, { actif: false, role: 'referent', nom: 'Chef' })).rejects.toThrow(/propre compte/);
+    const n = await C.modifierCompte('test', ref.id, u.id, { actif: false, role: 'utilisateur', nom: 'Marie' });
+    expect(n.actif).toBe(false);
+  });
 });
