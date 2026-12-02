@@ -6,3 +6,6 @@ node_modules
 *.tsbuildinfo
 next-env.d.ts
 sauvegardes/
+
+# macOS
+.DS_Store
