@@ -10,6 +10,7 @@ Texte de référence : document `claude/norme-ui-client.md` du projet claude.ai 
 | Cartes par défaut, repliables « Voir le détail / Réduire » (`aria-expanded`) | `Card`, `CollapsibleCard`, `Champs` |
 | Recherche sur chaque liste (accents ignorés, tous les mots) | `ListeInteractive` (+ `correspond`) |
 | Tri multi-critère ▲ → ▼ → retiré, rang affiché, « Effacer le tri », vides en fin | `ListeInteractive` (+ `trier`, `basculerCritere`) |
+| Vue Colonnes : **le tri se fait uniquement par les titres de colonnes** (flèche ↕ discrète, ▲/▼ + rang quand actif). Pas de boutons « Trier par » en double. La ligne de titres est **dans la barre d'outils collante** (reste visible au défilement), alignée sur les lignes par une grille partagée. Vue Cartes et mobile : boutons « Trier par » (pas de titres de colonnes) | `ListeInteractive` (`grilleCols`) |
 | Bascule Cartes / Colonnes au-delà de 6 cartes, jamais sous 640 px, choix mémorisé | `ListeInteractive` (vue « Colonnes » = vrai tableau, `th scope="col"`, `aria-sort`) |
 | Menus collants intelligents (caché en descendant, retour en remontant, ombre) | `StickyHeader` + classes `.entete-collante`, `.outils-collants`, `.panneau-collant` |
 | Un seul bouton principal par écran, fixé en bas sur mobile | `PrimaryButton` (`fixeMobile`), `Formulaire` (`discret` pour les autres) |
@@ -23,6 +24,7 @@ Texte de référence : document `claude/norme-ui-client.md` du projet claude.ai 
 - [ ] 7 blocs au plus au chargement
 - [ ] Cartes longues repliables
 - [ ] Recherche et tri multi-critère sur chaque liste
+- [ ] Vue Colonnes : tri par les titres de colonnes collants, sans boutons « Trier par »
 - [ ] Bascule Cartes / Colonnes au-delà de 6 cartes, absente sur mobile
 - [ ] En-tête et barre d'outils collants
 - [ ] Testé en 375 px et 1440 px, sans défilement horizontal

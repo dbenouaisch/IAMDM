@@ -32,6 +32,8 @@ export function ListeInteractive({ cleStockage, titre, lignes, filtres, criteres
   const garde = (l: Ligne, f: string) => { const F = filtres.find((x) => x.id === f); return !F?.tag || l.tags.includes(F.tag); };
   const visibles = useMemo(() => trier(trouvees.filter((l) => garde(l, filtre)), tri, (l, k) => l.tri[k] ?? null), [trouvees, filtre, tri]);
   const colonnes = visibles.length > 6 && vue === 'colonnes';
+  /** Colonnes partagées par l'en-tête collant et les lignes : la 1re (nom) plus large, l'action à droite. */
+  const grilleCols = 'minmax(0,1.6fr) repeat(' + (criteres.length - 1) + ', minmax(0,1fr)) 12rem';
   const libelleCritere = (k: string) => criteres.find((c) => c.cle === k)?.libelle ?? k;
   const marque = (k: string) => { const i = tri.findIndex((t) => t.cle === k); if (i < 0) return null; return (tri[i].sens === 1 ? '▲' : '▼') + (tri.length > 1 ? ' ' + (i + 1) : ''); };
   const aide = (k: string) => { const i = tri.findIndex((t) => t.cle === k); const l = libelleCritere(k); return i < 0 ? 'Trier par ' + l : tri[i].sens === 1 ? l + ', ordre croissant. Cliquer pour inverser.' : l + ', ordre décroissant. Cliquer pour retirer ce critère.'; };
@@ -58,7 +60,7 @@ export function ListeInteractive({ cleStockage, titre, lignes, filtres, criteres
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Trier la liste">
+        <div className={(colonnes ? 'flex sm:hidden ' : 'flex ') + ' flex-wrap items-center gap-2'} role="group" aria-label="Trier la liste">
           <span className="text-[15px] text-ia-doux">Trier par</span>
           {criteres.map((c) => (
             <button key={c.cle} type="button" className="pastille" aria-pressed={!!marque(c.cle)} aria-label={aide(c.cle)} onClick={() => setTri(basculerCritere(tri, c.cle))}>
@@ -68,40 +70,43 @@ export function ListeInteractive({ cleStockage, titre, lignes, filtres, criteres
           {tri.length > 0 && <button type="button" className="btn-lien" onClick={() => setTri([])}>Effacer le tri</button>}
         </div>
         <p className="m-0 text-sm text-ia-doux" role="status">{resume}</p>
+        {colonnes && (
+          <div role="group" aria-label="Trier la liste : cliquez sur un titre de colonne" style={{ gridTemplateColumns: grilleCols }} className="-mb-3 hidden border-b-2 border-ia-bord sm:grid">
+            {criteres.map((c) => {
+              const m = marque(c.cle);
+              return (
+                <button key={c.cle} type="button" aria-label={aide(c.cle)} onClick={() => setTri(basculerCritere(tri, c.cle))}
+                  className={'group flex min-h-11 items-center gap-1.5 rounded-t-ia px-3 text-left font-semibold whitespace-nowrap hover:bg-ia-gris ' + (m ? 'bg-ia-gris text-ia-titre' : 'text-ia-marine')}>
+                  {c.libelle}
+                  <span aria-hidden="true" className={'text-[13px] ' + (m ? 'font-bold text-ia-orange-texte' : 'text-ia-doux opacity-50 group-hover:opacity-100')}>{m ?? '↕'}</span>
+                </button>
+              );
+            })}
+            {tri.length > 0 ? <button type="button" className="btn-lien justify-end whitespace-nowrap px-3 text-[15px]" onClick={() => setTri([])}>Effacer le tri</button> : <span />}
+          </div>
+        )}
       </div>
 
       {colonnes && (
-        <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full border-collapse">
-            <caption className="sr-only">{titre}</caption>
-            <thead>
-              <tr>
-                {criteres.map((c) => {
-                  const i = tri.findIndex((t) => t.cle === c.cle);
-                  return (
-                    <th key={c.cle} scope="col" aria-sort={i === 0 ? (tri[0].sens === 1 ? 'ascending' : 'descending') : 'none'} className={'border-b-2 border-ia-bord px-3 py-1 text-left ' + (i >= 0 ? 'bg-ia-gris' : '')}>
-                      <button type="button" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold text-ia-marine" aria-label={aide(c.cle)} onClick={() => setTri(basculerCritere(tri, c.cle))}>
-                        {c.libelle}{marque(c.cle) && <b className="ml-2 text-[13px]">{marque(c.cle)}</b>}
-                      </button>
-                    </th>
-                  );
-                })}
-                <th scope="col" className="border-b-2 border-ia-bord"><span className="sr-only">Action</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibles.map((l) => (
-                <tr key={l.id} className="hover:bg-ia-fond">
-                  {criteres.map((c, i) => (
-                    <td key={c.cle} className="border-b border-ia-gris px-3 py-3 align-middle text-ia-titre">
-                      {c.cle === 'statut' ? <StatusBadge ton={l.statut.ton}>{l.statut.texte}</StatusBadge> : i === 0 ? <b>{l.nom}</b> : (l.affiche?.[c.cle] ?? String(l.tri[c.cle] ?? '—'))}
-                    </td>
-                  ))}
-                  <td className="border-b border-ia-gris px-3"><Link href={l.lien} className="btn-lien">{l.action}</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div role="table" aria-label={titre} className="-mt-5 hidden sm:block">
+          <div role="rowgroup" className="sr-only">
+            <div role="row">
+              {criteres.map((c) => { const i = tri.findIndex((t) => t.cle === c.cle); return <span key={c.cle} role="columnheader" aria-sort={i === 0 ? (tri[0].sens === 1 ? 'ascending' : 'descending') : 'none'}>{c.libelle}</span>; })}
+              <span role="columnheader">Action</span>
+            </div>
+          </div>
+          <div role="rowgroup">
+            {visibles.map((l) => (
+              <div key={l.id} role="row" style={{ gridTemplateColumns: grilleCols }} className="grid items-center border-b border-ia-gris hover:bg-ia-fond">
+                {criteres.map((c, i) => (
+                  <div key={c.cle} role="cell" className="min-w-0 px-3 py-3 text-ia-titre [overflow-wrap:anywhere]">
+                    {c.cle === 'statut' ? <StatusBadge ton={l.statut.ton}>{l.statut.texte}</StatusBadge> : i === 0 ? <b>{l.nom}</b> : (l.affiche?.[c.cle] ?? String(l.tri[c.cle] ?? '—'))}
+                  </div>
+                ))}
+                <div role="cell" className="px-3 text-right"><Link href={l.lien} className="btn-lien">{l.action}</Link></div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

@@ -56,6 +56,7 @@ drizzle/0001_regles.sql      Règles portées par la base (voir plus bas)
 - En-tête de page = `PageHeader` (bandeau marine, liseré orange, logo, sur-titre, titre, phrase, recherche générale avec la touche « / »).
 - Un seul bouton principal orange par écran (`PrimaryButton`, fixé en bas sur mobile) ; les autres formulaires en `discret`.
 - Toute liste = `ListeInteractive` : recherche, filtres, **tri multi-critère**, bascule **Cartes / Colonnes au-delà de 6 cartes** (jamais sur mobile), barre d'outils collante.
+- Vue Colonnes : le tri se fait **par les titres de colonnes** (petites flèches), placés **dans la barre d'outils collante** ; jamais de boutons « Trier par » en double. Les boutons « Trier par » ne servent qu'en vue Cartes et sur mobile.
 - Menus collants intelligents : `StickyHeader` se cache en descendant, revient en remontant.
 - Statuts en badges **toujours écrits** (`StatusBadge`), jamais la couleur seule. Cibles ≥ 44 px, texte ≥ 16 px, WCAG AA, aucun défilement horizontal.
 - Refus (fonctionnel ou technique) = fenêtre `Dialogue` à fermer ; la saisie n'est jamais perdue.
