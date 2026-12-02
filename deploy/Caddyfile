@@ -1,7 +1,6 @@
-{
-	email {$EMAIL_ACME}
-}
-
+# Adresse du site : DOMAINE (un nom de domaine, ou une adresse IP pour un test local).
+# Pas d'e-mail ACME : le renouvellement des certificats est automatique, Let's Encrypt n'envoie plus d'avis d'expiration.
+# Sur une adresse IP ou localhost, Caddy utilise son propre certificat (avertissement du navigateur à accepter une fois).
 {$DOMAINE} {
 	encode zstd gzip
 	header {

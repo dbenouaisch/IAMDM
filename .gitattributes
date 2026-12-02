@@ -1,0 +1,5 @@
+# Scripts et configurations lus sous Linux (Docker) : toujours en fins de ligne LF, même après un clone sous Windows.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf

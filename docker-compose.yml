@@ -52,7 +52,6 @@ services:
     ports: ["80:80", "443:443", "443:443/udp"]
     environment:
       DOMAINE: ${DOMAINE:?Renseignez DOMAINE dans .env}
-      EMAIL_ACME: ${EMAIL_ACME:-}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -75,7 +74,8 @@ services:
     volumes:
       - ./sauvegardes:/sauvegardes
       - ./deploy/sauvegarde.sh:/sauvegarde.sh:ro
-    entrypoint: ["sh", "/sauvegarde.sh"]
+    # tr retire d'éventuelles fins de ligne Windows (clone sous Windows) avant d'exécuter le script.
+    entrypoint: ["sh", "-c", "tr -d '\\r' < /sauvegarde.sh > /tmp/sauvegarde.sh && exec sh /tmp/sauvegarde.sh"]
     depends_on:
       db: { condition: service_healthy }
     networks: [interne]
