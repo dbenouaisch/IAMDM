@@ -1,4 +1,5 @@
 import { count } from 'drizzle-orm';
+import { headers } from 'next/headers';
 import { PageHeader, Chiffre } from '@/components/ui/PageHeader';
 import { CollapsibleCard } from '@/components/ui/CollapsibleCard';
 import { Onglets } from '@/components/ui/Onglets';
@@ -10,6 +11,10 @@ import { exigerSession } from '@/lib/serveur/session';
 import { chargerReseau, derniersChangements } from '@/lib/serveur/lecture';
 import { getDb, schema as S } from '@/lib/serveur/db';
 import { dernieresConnexions, derniereVenue } from '@/lib/serveur/connexions';
+import { AccesExternes } from '@/components/formulaires/AccesExternes';
+import { listerAcces, derniersAppels } from '@/lib/serveur/acces-externe';
+import { ROUTES_API } from '@/lib/serveur/porte-api';
+import { OUTILS_MCP } from '@/lib/serveur/porte-mcp';
 import { dateFr, dateIso } from '@/lib/regles';
 
 export const metadata = { title: 'Administration' };
@@ -19,6 +24,7 @@ const DOMAINES: [string, string][] = [['fonction', 'Fonctions (métier)'], ['rol
 const ONGLETS = [
   { id: 'acces', quand: 'Au quotidien', libelle: 'Accès', titre: 'Gérer les accès', phrase: 'Qui peut se connecter, et pour quoi faire. On ajoute une personne qui arrive, on change son rôle, on redonne un mot de passe oublié, on désactive un compte au départ.', admin: true },
   { id: 'donnees', quand: 'De temps en temps', libelle: 'Données', titre: 'Faire évoluer les données', phrase: 'Sortir les données dans Excel, mettre à jour beaucoup de centres d’un coup, ajuster les valeurs proposées dans les fiches.' },
+  { id: 'externes', quand: 'Pour un autre outil', libelle: 'Accès externes', titre: 'Brancher un autre outil', phrase: 'Laisser un logiciel ou un assistant IA lire le référentiel, sans jamais le modifier. On crée un accès par outil, on le coupe quand il ne sert plus, on voit ce qui a été lu.', admin: true },
   { id: 'controle', quand: 'En cas de doute', libelle: 'Contrôle', titre: 'Contrôler et protéger', phrase: 'Retrouver qui a changé quoi, voir qui s’est connecté, et garder une copie des données.' },
 ] as const;
 type IdOnglet = (typeof ONGLETS)[number]['id'];
@@ -63,6 +69,16 @@ async function Contenu({ id, moi, admin, comptes, journal, connexions, venues }:
 }) {
   if (id === 'acces') {
     return <Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === moi, vu: vuLe(venues.get(c.id)) }))} />;
+  }
+
+  if (id === 'externes') {
+    const h = await headers();
+    const hote = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
+    const base = (h.get('x-forwarded-proto')?.split(',')[0] ?? (hote.startsWith('localhost') || hote.startsWith('127.') ? 'http' : 'https')) + '://' + hote;
+    const [acces, appels] = await Promise.all([listerAcces(), derniersAppels(300)]);
+    return <AccesExternes doc={{ base, routes: ROUTES_API, outils: OUTILS_MCP }}
+      acces={acces.map((a) => ({ id: a.id, nom: a.nom, prefixe: a.prefixe, actif: a.actif, vu: a.derniereUtilisation ? 'Utilisé ' + depuis(a.derniereUtilisation).toLowerCase() : 'Jamais utilisé' }))}
+      appels={appels.map((p) => ({ id: p.id, quand: heureFr(p.le), idAcces: p.idAcces, acces: p.acces, porte: p.porte, cible: p.cible, reussi: p.reussi, statut: p.statut, ip: p.ip }))} />;
   }
 
   if (id === 'donnees') {

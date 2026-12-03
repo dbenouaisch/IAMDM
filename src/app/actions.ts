@@ -7,6 +7,7 @@ import bcrypt from 'bcryptjs';
 import { eq } from 'drizzle-orm';
 import * as G from '@/lib/serveur/gestes';
 import * as C from '@/lib/serveur/comptes';
+import * as X from '@/lib/serveur/acces-externe';
 import { attenteAvantEssai, noterConnexion } from '@/lib/serveur/connexions';
 import { messageErreur, refusDe, Refus } from '@/lib/serveur/erreurs';
 import { exigerSession, auteurDe, ouvrirSession } from '@/lib/serveur/session';
@@ -209,4 +210,37 @@ export async function previsualiserImport(fd: FormData) {
 export async function confirmerImport(changements: Awaited<ReturnType<typeof importerFichier>>['changements']): Promise<Resultat> {
   const s = await exigerSession('referent');
   return executer(async () => { const n = await appliquerImport(auteurDe(s), changements); return { message: n + ' centre' + (n > 1 ? 's' : '') + ' mis à jour.' }; });
+}
+
+// ---------- Accès externes (API et MCP) ----------
+/** Crée un accès et rend sa clé : c'est la seule fois où elle est visible. */
+export async function creerAccesExterne(_: unknown, fd: FormData): Promise<Resultat & { cle?: string; nom?: string }> {
+  const s = await exigerSession('administrateur');
+  let cree: { cle: string; nom: string } | null = null;
+  const r = await executer(async () => {
+    const v = lire(z.object({ nom: txt.min(2, 'Au moins 2 caractères.').max(60, '60 caractères au plus.') }), fd);
+    cree = await X.creerAcces(auteurDe(s), v.nom);
+    return { message: 'L’accès « ' + cree.nom + ' » est créé. Copiez sa clé maintenant : elle ne sera plus affichée.' };
+  }, ['/admin']);
+  return r.ok && cree ? { ...r, ...(cree as { cle: string; nom: string }) } : r;
+}
+export async function changerEtatAccesExterne(_: unknown, fd: FormData): Promise<Resultat> {
+  const s = await exigerSession('administrateur');
+  return executer(async () => {
+    const v = lire(z.object({ id: ident, actif: z.enum(['oui', 'non']) }), fd);
+    await X.changerEtatAcces(auteurDe(s), v.id, v.actif === 'oui');
+    return { message: v.actif === 'oui' ? 'L’accès est réactivé. Sa clé fonctionne de nouveau.' : 'L’accès est coupé. Sa clé est refusée dès maintenant.' };
+  }, ['/admin']);
+}
+/** Avant la purge : combien d'appels seraient effacés. */
+export async function compterPurgeAppels(jours: number): Promise<{ ok: true; n: number } | { ok: false; refus: string }> {
+  await exigerSession('administrateur');
+  try { return { ok: true, n: await X.compterAppelsAvant(Number(jours)) }; } catch (e) { return { ok: false, refus: messageErreur(e) }; }
+}
+export async function purgerAppelsExternes(_: unknown, fd: FormData): Promise<Resultat> {
+  const s = await exigerSession('administrateur');
+  return executer(async () => {
+    const n = await X.purgerAppels(auteurDe(s), Number(String(fd.get('jours') ?? '').trim() || NaN));
+    return { message: n === 0 ? 'Aucun appel à effacer.' : n === 1 ? 'Un appel est effacé de l’historique.' : n + ' appels sont effacés de l’historique.' };
+  }, ['/admin']);
 }
