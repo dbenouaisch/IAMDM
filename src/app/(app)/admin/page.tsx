@@ -36,7 +36,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const dernier = journal[0];
   return (
     <>
-      <PageHeader surTitre={'Administration · ' + (admin ? 'administrateur' : 'référent')} titre="Les réglages du référentiel" phrase={admin ? 'Qui a accès, comment les données évoluent, et ce qui les protège.' : 'Faire évoluer les données et retrouver qui a changé quoi. Les comptes restent gérés par l’administrateur.'} recherche={false} compact
+      <PageHeader surTitre={'Administration · ' + (admin ? 'administrateur' : 'référent')} titre="Les réglages du référentiel" phrase={admin ? 'Qui a accès, comment les données évoluent, et ce qui les protège.' : 'Faire évoluer les données et retrouver qui a changé quoi. Les comptes restent gérés par l’administrateur.'} recherche={false}
         chiffres={<>
         {admin && <Chiffre valeur={actifs.length} libelle={actifs.length > 1 ? 'comptes actifs' : 'compte actif'} precision={'dont ' + actifs.filter((c) => c.role === 'administrateur').length + ' administrateur(s)'} />}
         <Chiffre valeur={dernier ? depuis(dernier.le) : '—'} libelle="dernier changement" precision={dernier ? 'le ' + dateFr(dateIso(dernier.le)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'aucun pour l’instant'} />
