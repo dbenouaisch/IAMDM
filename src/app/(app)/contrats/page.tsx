@@ -3,13 +3,14 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { ListeInteractive } from '@/components/ui/ListeInteractive';
 import { chargerReseau } from '@/lib/serveur/lecture';
 import { lignesContrats } from '@/lib/serveur/vues';
+import { dateIso } from '@/lib/regles';
 
 export const metadata = { title: 'Contrats' };
 export default async function Contrats() {
   const r = await chargerReseau();
   const lignes = lignesContrats(r);
   const dans6mois = new Date(); dans6mois.setMonth(dans6mois.getMonth() + 6);
-  const limite = dans6mois.toISOString().slice(0, 10);
+  const limite = dateIso(dans6mois);
   return (
     <>
       <PageHeader titre="Les contrats de franchise" phrase="Quelle société exploite quel centre, et depuis quand. Un centre en franchise a un seul contrat en cours."

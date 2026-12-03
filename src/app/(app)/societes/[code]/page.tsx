@@ -11,8 +11,8 @@ export default async function FicheSociete({ params }: { params: Promise<{ code:
   const nouvelle = p === 'nouvelle';
   const s = nouvelle ? null : r.societes.find((x) => x.code === Number(p));
   if (!nouvelle && !s) notFound();
-  const centres = s ? r.boutiques.filter((b) => b.idSociete === s.id && b.statut !== 'ferme') : [];
-  const statuts = r.codes.filter((c) => c.domaine === 'statut_societe').map((c) => ({ v: c.code, l: c.libelle }));
+  const centres = s ? r.ouverts.filter((b) => b.idSociete === s.id) : [];
+  const statuts = r.options('statut_societe', s?.statut);
   return (
     <>
       <PageHeader surTitre={s ? (s.typeSociete === 'siege' ? 'Siège' : 'Société franchisée') + ' · code ' + s.code : 'Sociétés'} titre={s?.raisonSociale ?? 'J’ajoute une société'}

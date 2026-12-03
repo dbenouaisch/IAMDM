@@ -6,7 +6,7 @@ import { and, eq, isNull, gte, or, lte, sql } from 'drizzle-orm';
 import { getDb, schema as S, type Tx } from './db';
 import { Refus } from './erreurs';
 import {
-  deduireLocalisation, formaterTelephone, formaterNom, veille, enCours, emailValide, telephoneValide, codePostalValide, sirenNormalise, sirenValide, aujourdhui,
+  deduireLocalisation, formaterTelephone, formaterNom, veille, emailValide, telephoneValide, codePostalValide, sirenNormalise, sirenValide, aujourdhui, enCode, controleRattachement,
 } from '../regles';
 
 type Auteur = string;
@@ -34,6 +34,11 @@ async function contratEnCours(tx: Tx, idBoutique: number, jour: string) {
   const [c] = await tx.select().from(S.contrat).where(and(eq(S.contrat.idBoutique, idBoutique), lte(S.contrat.dateDebut, jour), or(isNull(S.contrat.dateFin), gte(S.contrat.dateFin, jour))));
   return c ?? null;
 }
+/** Département, zone et région déduits du code postal (colonnes de `boutique`). */
+export function localisation(codePostal: string | null | undefined) {
+  const { departement, zone, region } = deduireLocalisation(codePostal);
+  return { departement, zone, region };
+}
 function coordonnees(v: { telephone?: string | null; email?: string | null; codePostal?: string | null }) {
   const champs: Record<string, string> = {};
   if (!codePostalValide(v.codePostal)) champs.codePostal = 'Le code postal doit avoir 5 chiffres.';
@@ -52,11 +57,11 @@ export async function ouvrirCentre(auteur: Auteur, v: OuvrirCentre) {
   return getDb().transaction(async (tx) => {
     const s = v.modeExploitation === 'succursale' ? await siege(tx) : v.idSociete ? await societeParId(tx, v.idSociete) : null;
     if (!s) throw new Refus('Choisissez la société franchisée qui exploite ce centre.', { idSociete: 'Choisissez dans la liste.' });
-    if (v.modeExploitation === 'franchise' && s.typeSociete !== 'franchisee') throw new Refus('Une franchise est exploitée par une société franchisée.', { idSociete: 'Choisissez une société franchisée.' });
-    const loc = deduireLocalisation(v.codePostal);
+    const incoherence = controleRattachement(v.modeExploitation, s.typeSociete);
+    if (incoherence) throw new Refus(incoherence, { idSociete: 'Choisissez une société franchisée.' });
     const [b] = await tx.insert(S.boutique).values({
       nomBoutique: v.nomBoutique.trim(), modeExploitation: v.modeExploitation, idSociete: s.id, statut: 'en_ouverture',
-      adresse: v.adresse.trim(), codePostal: v.codePostal, ville: formaterNom(v.ville), departement: loc.departement, zone: loc.zone, region: loc.region,
+      adresse: v.adresse.trim(), codePostal: v.codePostal, ville: formaterNom(v.ville), ...localisation(v.codePostal),
       telephone: v.telephone ? formaterTelephone(v.telephone) : null, email: v.email || null, dateDebut: v.dateOuverture, modifiePar: auteur,
     }).returning();
     await journaliser(tx, auteur, 'boutique', b.codeBoutique, 'creation', 'ouvrir_centre', null, b);
@@ -182,19 +187,19 @@ export async function corrigerCentre(auteur: Auteur, codeBoutique: number, v: Co
     const b = await centre(tx, codeBoutique);
     const maj: Record<string, unknown> = { ...v, modifiePar: auteur };
     if (v.nomBoutique !== undefined && !v.nomBoutique.trim()) throw new Refus('Le nom du centre est obligatoire.', { nomBoutique: 'Obligatoire.' });
-    if (v.codePostal !== undefined) Object.assign(maj, (({ departement, zone, region }) => ({ departement, zone, region }))(deduireLocalisation(v.codePostal)));
+    if (v.codePostal !== undefined) Object.assign(maj, localisation(v.codePostal));
     if (v.ville) maj.ville = formaterNom(v.ville);
     if (v.telephone) maj.telephone = formaterTelephone(v.telephone);
     const ct = await contratEnCours(tx, b.id, aujourdhui());
-    const mode = v.modeExploitation !== undefined ? v.modeExploitation : b.modeExploitation;
+    const mode = v.modeExploitation ?? b.modeExploitation;
     if (mode === 'succursale') {
       if (ct) throw new Refus('Ce centre a un contrat de franchise en cours : terminez-le avant de le passer en succursale.', { modeExploitation: 'Contrat en cours.' });
       maj.idSociete = (await siege(tx)).id;
     } else if (v.idSociete !== undefined && v.idSociete !== b.idSociete) {
       if (ct) throw new Refus('Ce centre a un contrat en cours : pour changer de société, utilisez « Je change d’exploitant ».', { idSociete: 'Contrat en cours.' });
       if (v.idSociete) {
-        const s = await societeParId(tx, v.idSociete);
-        if (mode === 'franchise' && s.typeSociete !== 'franchisee') throw new Refus('Une franchise est exploitée par une société franchisée.', { idSociete: 'Choisissez une société franchisée.' });
+        const incoherence = controleRattachement(mode, (await societeParId(tx, v.idSociete)).typeSociete);
+        if (incoherence) throw new Refus(incoherence, { idSociete: 'Choisissez une société franchisée.' });
       }
     }
     if (v.statut === 'ferme') throw new Refus('Pour fermer un centre, utilisez « Je ferme le centre » : les postes et le contrat seront terminés avec lui.');
@@ -248,7 +253,7 @@ export async function enregistrerCode(auteur: Auteur, v: { domaine: string; code
   if (!v.libelle.trim()) throw new Refus('Le libellé est obligatoire.', { libelle: 'Obligatoire.' });
   return getDb().transaction(async (tx) => {
     if (!v.code) {
-      const code = v.libelle.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
+      const code = enCode(v.libelle);
       const [c] = await tx.insert(S.referentielCode).values({ domaine: v.domaine, code, libelle: v.libelle.trim(), ordre: v.ordre ?? 99, modifiePar: auteur }).returning();
       await journaliser(tx, auteur, 'referentiel_code', v.domaine + '~' + code, 'creation', 'codes', null, c);
       return c;
@@ -262,5 +267,3 @@ export async function enregistrerCode(auteur: Auteur, v: { domaine: string; code
     return c;
   });
 }
-
-export { enCours };

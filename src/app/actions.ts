@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import * as G from '@/lib/serveur/gestes';
 import * as C from '@/lib/serveur/comptes';
 import { attenteAvantEssai, noterConnexion } from '@/lib/serveur/connexions';
-import { messageErreur, Refus } from '@/lib/serveur/erreurs';
+import { messageErreur, refusDe, Refus } from '@/lib/serveur/erreurs';
 import { exigerSession, auteurDe, ouvrirSession } from '@/lib/serveur/session';
 import { getDb, schema as S } from '@/lib/serveur/db';
 import { importerFichier, appliquerImport } from '@/lib/serveur/import-excel';
@@ -36,8 +36,7 @@ async function executer(f: () => Promise<{ message: string; redirection?: string
     for (const c of chemins) revalidatePath(c, 'layout');
     return { ok: true, ...r };
   } catch (e) {
-    const err = (e as { cause?: unknown })?.cause ?? e;
-    return { ok: false, refus: messageErreur(e), champs: err instanceof Refus ? err.champs : e instanceof Refus ? e.champs : undefined };
+    return { ok: false, refus: messageErreur(e), champs: refusDe(e)?.champs };
   }
 }
 

@@ -6,8 +6,7 @@ import { chargerReseau } from '@/lib/serveur/lecture';
 export const metadata = { title: 'J’ajoute une personne' };
 export default async function NouvellePersonne() {
   const r = await chargerReseau();
-  const opts = (dom: string) => r.codes.filter((c) => c.domaine === dom && c.actif).map((c) => ({ v: c.code, l: c.libelle }));
-  const centres = r.boutiques.filter((b) => b.statut !== 'ferme').sort((a, b) => a.nomBoutique.localeCompare(b.nomBoutique, 'fr'))
+  const centres = [...r.ouverts].sort((a, b) => a.nomBoutique.localeCompare(b.nomBoutique, 'fr'))
     .map((b) => ({ v: b.codeBoutique, l: b.nomBoutique + ' · n° ' + b.codeBoutique }));
   return (
     <>
@@ -15,7 +14,7 @@ export default async function NouvellePersonne() {
       <Link href="/personnes" className="btn-lien self-start">← Toutes les personnes</Link>
       <div className="carte max-w-[720px]">
         <AjoutEquipe centres={centres} d={{
-          aujourdhui: r.jour, fonctions: opts('fonction'), roles: opts('role'),
+          aujourdhui: r.jour, fonctions: r.options('fonction'), roles: r.options('role'),
           personnes: r.personnes.filter((p) => p.statut === 'actif').map((p) => ({ v: p.id, l: p.prenom + ' ' + p.nom + ' · ' + r.libelle('fonction', p.fonction) })),
         }} />
       </div>

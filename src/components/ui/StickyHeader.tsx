@@ -11,7 +11,7 @@ export function StickyHeader({ nom, referent, nbAFaire }: { nom: string; referen
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [chemin]);
   useEffect(() => {
-    const H = document.documentElement; let y0 = window.scrollY;
+    const H = document.documentElement; let y0 = window.scrollY, image = 0;
     const mesure = () => { const h = document.querySelector('.entete-collante') as HTMLElement | null; if (h) H.style.setProperty('--hh', h.offsetHeight + 'px'); };
     const vu = () => {
       const y = window.scrollY, d = y - y0;
@@ -20,9 +20,11 @@ export function StickyHeader({ nom, referent, nbAFaire }: { nom: string; referen
       else if (d > 6 && !document.querySelector('.entete-collante:focus-within')) H.setAttribute('data-defile', 'bas');
       if (Math.abs(d) > 6) y0 = y;
     };
+    // Une seule mise à jour par image affichée, même quand le défilement envoie des dizaines d'événements.
+    const auDefilement = () => { if (!image) image = requestAnimationFrame(() => { image = 0; vu(); }); };
     mesure();
-    window.addEventListener('scroll', vu, { passive: true }); window.addEventListener('resize', mesure);
-    return () => { window.removeEventListener('scroll', vu); window.removeEventListener('resize', mesure); };
+    window.addEventListener('scroll', auDefilement, { passive: true }); window.addEventListener('resize', mesure);
+    return () => { cancelAnimationFrame(image); window.removeEventListener('scroll', auDefilement); window.removeEventListener('resize', mesure); };
   }, []);
   const actif = (h: string) => (h === '/' ? chemin === '/' : chemin.startsWith(h));
   return (

@@ -22,15 +22,19 @@ const CONTRAINTES: Record<string, string> = {
   contrat_dates: 'La date de fin doit suivre la date de début.',
 };
 
+/** Next enveloppe parfois l'erreur d'origine dans `cause` : on regarde d'abord dedans. */
+const origine = (e: unknown) => (e as { cause?: unknown })?.cause ?? e;
+/** Le refus métier porté par une erreur, sinon null. */
+export const refusDe = (e: unknown): Refus | null => { const o = origine(e); return o instanceof Refus ? o : null; };
+
 /** Traduit une erreur PostgreSQL ou métier en message simple. */
 export function messageErreur(e: unknown): string {
-  const err = (e as { cause?: unknown })?.cause ?? e;
-  if (err instanceof Refus) return err.message;
-  const pg = err as { code?: string; constraint?: string; message?: string };
+  const refus = refusDe(e);
+  if (refus) return refus.message;
+  const pg = origine(e) as { code?: string; constraint?: string; message?: string };
   if (pg?.constraint && CONTRAINTES[pg.constraint]) return CONTRAINTES[pg.constraint];
   if (pg?.code === 'P0001' && pg.message) return pg.message;
   if (pg?.code === '23503') return 'Une valeur choisie n’existe pas (ou plus). Rechargez la page et choisissez dans la liste.';
-  if (e instanceof Refus) return e.message;
   console.error(e);
   return 'L’enregistrement n’a pas pu se faire pour une raison technique. Réessayez dans un instant.';
 }

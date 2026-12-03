@@ -60,7 +60,7 @@
 
 /* Menus collants intelligents (norme UI v3) */
 .entete-collante { transition: transform 0.25s ease, box-shadow 0.25s ease; }
-html[data-ombre] .entete-collante { box-shadow: 0 4px 18px rgba(30, 37, 52, 0.08); }
+html[data-ombre] .entete-collante { box-shadow: 0 4px 18px color-mix(in srgb, var(--color-ia-titre) 8%, transparent); }
 html[data-defile="bas"] .entete-collante { transform: translateY(-100%); }
 .outils-collants { top: var(--hh, 64px); transition: top 0.25s ease; }
 html[data-defile="bas"] .outils-collants { top: 0; }

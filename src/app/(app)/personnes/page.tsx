@@ -9,14 +9,15 @@ export const metadata = { title: 'Personnes' };
 export default async function Personnes({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   const r = await chargerReseau();
-  const enPoste = new Set(r.affectations.filter((a) => r.enCours(a)).map((a) => a.idPersonne));
+  const enCours = r.affectations.filter(r.enCours);
+  const enPoste = new Set(enCours.map((a) => a.idPersonne));
   return (
     <>
       <PageHeader titre="Les gérants et les équipes" phrase="Qui travaille où, avec quel rôle. Chaque personne rejoint un centre ou le Siège : son employeur se déduit tout seul."
         action={<PrimaryButton href="/personnes/nouvelle" fixeMobile>J’ajoute une personne</PrimaryButton>}
         chiffres={<>
         <KpiCard label="Personnes en poste" value={enPoste.size} />
-        <KpiCard label="Gérants principaux" value={r.affectations.filter((a) => a.estPrincipal && r.enCours(a)).length} hint={'pour ' + r.boutiques.filter((b) => b.statut !== 'ferme').length + ' centres ouverts'} />
+        <KpiCard label="Gérants principaux" value={enCours.filter((a) => a.estPrincipal).length} hint={'pour ' + r.ouverts.length + ' centres ouverts'} />
         <KpiCard label="Qualification à compléter" value={r.personnes.filter((p) => enPoste.has(p.id) && !p.qualification).length} />
         </>} />
       <ListeInteractive cleStockage="personnes" titre="Personnes" lignes={lignesPersonnes(r)} rechercheInitiale={q ?? ''} placeholder="Rechercher une personne, un centre, un e-mail…"

@@ -32,17 +32,20 @@ function Auto({ points }: { points: string[] }) {
 
 /** Panneau « Que se passe-t-il ? » de la fiche centre : un événement = un geste. */
 export function Gestes({ d, initial }: { d: DonneesGestes; initial?: string }) {
-  const [g, setG] = useState<Geste | null>((GESTES.find((x) => x[0] === initial)?.[0] as Geste) ?? null);
+  // Le geste « exploitant » n'existe que pour une franchise : un lien `?geste=exploitant` sur une succursale ouvre le menu.
+  const possibles = GESTES.filter(([k]) => k !== 'exploitant' || d.mode === 'franchise');
+  const [g, setG] = useState<Geste | null>(possibles.find((x) => x[0] === initial)?.[0] ?? null);
   const retour = <button type="button" className="btn-lien" onClick={() => setG(null)}>Annuler</button>;
   const cache = <input type="hidden" name="codeBoutique" value={d.codeBoutique} />;
-  const titre = GESTES.find((x) => x[0] === g);
+  const titre = possibles.find((x) => x[0] === g);
+  const nomDe = (k: Geste, nom: string) => (k === 'exploitant' && !d.contratEnCours ? 'J’ajoute le contrat de franchise' : nom);
   if (d.ferme) return <p className="m-0">Ce centre est fermé. Son historique reste consultable ; aucun geste n’est possible.</p>;
   if (!g || !titre) return (
     <div className="flex flex-col gap-3">
       <div><h2 className="m-0 text-2xl font-bold">Que se passe-t-il ?</h2><p className="m-0 text-ia-doux">Choisissez l’événement. L’application s’occupe du reste.</p></div>
-      {GESTES.filter(([k]) => k !== 'exploitant' || d.mode === 'franchise').map(([k, nom, quand]) => (
+      {possibles.map(([k, nom, quand]) => (
         <button key={k} type="button" onClick={() => setG(k)} className="flex min-h-16 w-full items-center justify-between gap-3 rounded-ia border border-ia-bord bg-white px-4 py-3 text-left hover:border-ia-orange hover:bg-statut-alerte-fond/40">
-          <span><b className="block text-ia-titre">{k === 'exploitant' && !d.contratEnCours ? 'J’ajoute le contrat de franchise' : nom}</b><span className="text-[15px] text-ia-doux">{quand}</span></span>
+          <span><b className="block text-ia-titre">{nomDe(k, nom)}</b><span className="text-[15px] text-ia-doux">{quand}</span></span>
           <span aria-hidden="true" className="text-xl text-ia-orange">→</span>
         </button>
       ))}
@@ -51,7 +54,7 @@ export function Gestes({ d, initial }: { d: DonneesGestes; initial?: string }) {
   return (
     <div className="flex flex-col gap-4">
       <button type="button" className="btn-lien self-start" onClick={() => setG(null)}>← Autre événement</button>
-      <h2 className="m-0 text-2xl font-bold">{g === 'exploitant' && !d.contratEnCours ? 'J’ajoute le contrat de franchise' : titre[1]}</h2>
+      <h2 className="m-0 text-2xl font-bold">{nomDe(g, titre[1])}</h2>
 
       {g === 'exploitant' && (
         <Formulaire action={A.changerExploitant} bouton={d.contratEnCours ? 'Je confirme le changement' : 'J’enregistre le contrat'} secondaire={retour}>

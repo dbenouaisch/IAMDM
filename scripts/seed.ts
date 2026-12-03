@@ -37,9 +37,9 @@ async function main() {
   });
   if (lignes.length) await db.insert(S.boutique).values(lignes).onConflictDoNothing();
   // Les nouveaux centres reçoivent le numéro suivant (92, 93…) ; un numéro n'est jamais réutilisé.
-  await db.execute(sql`SELECT setval('boutique_code_seq', GREATEST((SELECT COALESCE(MAX(code_boutique), 0) FROM boutique), 1))`);
-  await db.execute(sql`SELECT setval('societe_code_seq', GREATEST((SELECT COALESCE(MAX(code), 0) FROM societe), 1))`);
-  await db.execute(sql`SELECT setval('personne_matricule_seq', GREATEST((SELECT COALESCE(MAX(matricule), 0) FROM personne), 1))`);
+  await db.execute(sql`SELECT setval('boutique_code_seq', (SELECT COALESCE(MAX(code_boutique), 0) + 1 FROM boutique), false)`);
+  await db.execute(sql`SELECT setval('societe_code_seq', (SELECT COALESCE(MAX(code), 0) + 1 FROM societe), false)`);
+  await db.execute(sql`SELECT setval('personne_matricule_seq', (SELECT COALESCE(MAX(matricule), 0) + 1 FROM personne), false)`);
 
   if (process.env.ADMIN_IDENTIFIANT && process.env.ADMIN_MOT_DE_PASSE) {
     await db.insert(S.utilisateur).values({ identifiant: process.env.ADMIN_IDENTIFIANT, nom: process.env.ADMIN_NOM ?? 'Référent', role: 'referent', motDePasseHash: await bcrypt.hash(process.env.ADMIN_MOT_DE_PASSE, 12) }).onConflictDoNothing();

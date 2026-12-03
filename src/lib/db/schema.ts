@@ -11,7 +11,7 @@
 import { sql } from 'drizzle-orm';
 import {
   pgTable, pgEnum, serial, integer, text, varchar, boolean, date, timestamp, numeric,
-  jsonb, bigserial, primaryKey, foreignKey, uniqueIndex, index, check,
+  jsonb, bigserial, primaryKey, foreignKey, uniqueIndex, index, check, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
 export const typeSociete = pgEnum('type_societe', ['siege', 'franchisee']);
@@ -48,7 +48,7 @@ export const referentielCode = pgTable('referentiel_code', {
 }, (t) => [primaryKey({ columns: [t.domaine, t.code] })]);
 
 /** Référence codée : colonne de domaine figée + code, clé étrangère vers referentiel_code. */
-const refCode = (t: any, domaineCol: any, codeCol: any, nom: string) =>
+const refCode = (domaineCol: AnyPgColumn, codeCol: AnyPgColumn, nom: string) =>
   foreignKey({ name: nom, columns: [domaineCol, codeCol], foreignColumns: [referentielCode.domaine, referentielCode.code] });
 
 // ---------- Sociétés ----------
@@ -74,7 +74,7 @@ export const societe = pgTable('societe', {
   check('societe_statut_domaine', sql`${t.statutDomaine} = 'statut_societe'`),
   check('societe_siren_format', sql`${t.siren} IS NULL OR ${t.siren} ~ '^[0-9]{9}$'`),
   check('societe_cp_format', sql`${t.codePostal} IS NULL OR ${t.codePostal} ~ '^[0-9]{5}$'`),
-  refCode(t, t.statutDomaine, t.statut, 'societe_statut_fk'),
+  refCode(t.statutDomaine, t.statut, 'societe_statut_fk'),
 ]);
 
 // ---------- Boutiques (centres) ----------
@@ -105,7 +105,7 @@ export const boutique = pgTable('boutique', {
   check('boutique_statut_domaine', sql`${t.statutDomaine} = 'statut_centre'`),
   check('boutique_cp_format', sql`${t.codePostal} IS NULL OR ${t.codePostal} ~ '^[0-9]{5}$'`),
   check('boutique_dates', sql`${t.dateFin} IS NULL OR ${t.dateDebut} IS NULL OR ${t.dateFin} >= ${t.dateDebut}`),
-  refCode(t, t.statutDomaine, t.statut, 'boutique_statut_fk'),
+  refCode(t.statutDomaine, t.statut, 'boutique_statut_fk'),
 ]);
 
 // ---------- Personnes ----------
@@ -127,8 +127,8 @@ export const personne = pgTable('personne', {
   uniqueIndex('personne_matricule_uk').on(t.matricule),
   check('personne_fonction_domaine', sql`${t.fonctionDomaine} = 'fonction'`),
   check('personne_statut_domaine', sql`${t.statutDomaine} = 'statut_personne'`),
-  refCode(t, t.fonctionDomaine, t.fonction, 'personne_fonction_fk'),
-  refCode(t, t.statutDomaine, t.statut, 'personne_statut_fk'),
+  refCode(t.fonctionDomaine, t.fonction, 'personne_fonction_fk'),
+  refCode(t.statutDomaine, t.statut, 'personne_statut_fk'),
 ]);
 
 // ---------- Affectations (N:N personne ↔ boutique) ----------
@@ -151,7 +151,7 @@ export const affectation = pgTable('affectation', {
   index('affectation_personne_ix').on(t.idPersonne),
   check('affectation_role_domaine', sql`${t.roleDomaine} = 'role'`),
   check('affectation_dates', sql`${t.dateFin} IS NULL OR ${t.dateFin} >= ${t.dateDebut}`),
-  refCode(t, t.roleDomaine, t.role, 'affectation_role_fk'),
+  refCode(t.roleDomaine, t.role, 'affectation_role_fk'),
 ]);
 
 // ---------- Contrats de franchise ----------
@@ -170,7 +170,7 @@ export const contrat = pgTable('contrat', {
   index('contrat_boutique_ix').on(t.idBoutique),
   check('contrat_type_domaine', sql`${t.typeDomaine} = 'type_contrat'`),
   check('contrat_dates', sql`${t.dateFin} IS NULL OR ${t.dateFin} >= ${t.dateDebut}`),
-  refCode(t, t.typeDomaine, t.typeContrat, 'contrat_type_fk'),
+  refCode(t.typeDomaine, t.typeContrat, 'contrat_type_fk'),
 ]);
 
 // ---------- Indicateurs par boutique et par période ----------
@@ -186,7 +186,7 @@ export const kpiBoutique = pgTable('kpi_boutique', {
 }, (t) => [
   uniqueIndex('kpi_uk').on(t.idBoutique, t.indicateur, t.periode),
   check('kpi_indicateur_domaine', sql`${t.indicateurDomaine} = 'indicateur'`),
-  refCode(t, t.indicateurDomaine, t.indicateur, 'kpi_indicateur_fk'),
+  refCode(t.indicateurDomaine, t.indicateur, 'kpi_indicateur_fk'),
 ]);
 
 // ---------- Journal (historique) ----------

@@ -6,7 +6,8 @@ import ExcelJS from 'exceljs';
 import { eq, sql } from 'drizzle-orm';
 import { getDb, schema as S } from './db';
 import { Refus } from './erreurs';
-import { deduireLocalisation, formaterTelephone, formaterNom, codePostalValide, emailValide } from '../regles';
+import { journaliser, localisation } from './gestes';
+import { formaterTelephone, formaterNom, codePostalValide, emailValide } from '../regles';
 
 export type LigneFichier = { codeBoutique: number; nomBoutique: string; adresse: string | null; codePostal: string | null; ville: string | null; telephone: string | null; email: string | null; urlFiche: string | null };
 const COLONNES: [keyof LigneFichier, string][] = [['codeBoutique', 'N°'], ['nomBoutique', 'Centre'], ['adresse', 'Adresse'], ['codePostal', 'Code postal'], ['ville', 'Ville'], ['telephone', 'Téléphone'], ['email', 'E-mail'], ['urlFiche', 'Fiche centre (URL)']];
@@ -53,16 +54,16 @@ export async function appliquerImport(auteur: string, changements: Changement[])
   const valides = changements.filter((c) => !c.erreurs.length && (c.nouveau || c.champs.length));
   return getDb().transaction(async (tx) => {
     for (const c of valides) {
-      const loc = deduireLocalisation(c.ligne.codePostal);
+      const loc = localisation(c.ligne.codePostal);
       if (c.nouveau) {
-        const [b] = await tx.insert(S.boutique).values({ ...c.ligne, departement: loc.departement, zone: loc.zone, region: loc.region, statut: 'actif', sourceSysteme: 'Fichier centres', modifiePar: auteur }).returning();
-        await tx.insert(S.journal).values({ tableNom: 'boutique', enregistrementId: String(b.codeBoutique), action: 'creation', geste: 'import_excel', apres: b, auteur });
+        const [b] = await tx.insert(S.boutique).values({ ...c.ligne, ...loc, statut: 'actif', sourceSysteme: 'Fichier centres', modifiePar: auteur }).returning();
+        await journaliser(tx, auteur, 'boutique', b.codeBoutique, 'creation', 'import_excel', null, b);
       } else {
         const [avant] = await tx.select().from(S.boutique).where(eq(S.boutique.codeBoutique, c.codeBoutique)).for('update');
         const maj: Record<string, unknown> = Object.fromEntries(c.champs.map((x) => [x.champ, x.apres]));
-        if ('codePostal' in maj) Object.assign(maj, { departement: loc.departement, zone: loc.zone, region: loc.region });
+        if ('codePostal' in maj) Object.assign(maj, loc);
         const [b] = await tx.update(S.boutique).set({ ...maj, modifiePar: auteur }).where(eq(S.boutique.id, avant.id)).returning();
-        await tx.insert(S.journal).values({ tableNom: 'boutique', enregistrementId: String(b.codeBoutique), action: 'modification', geste: 'import_excel', avant, apres: b, auteur });
+        await journaliser(tx, auteur, 'boutique', b.codeBoutique, 'modification', 'import_excel', avant, b);
       }
     }
     await tx.execute(sql`SELECT setval('boutique_code_seq', GREATEST((SELECT MAX(code_boutique) FROM boutique), (SELECT last_value FROM boutique_code_seq)))`);

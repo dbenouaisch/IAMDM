@@ -10,7 +10,7 @@ import { exigerSession } from '@/lib/serveur/session';
 import { chargerReseau, derniersChangements } from '@/lib/serveur/lecture';
 import { getDb, schema as S } from '@/lib/serveur/db';
 import { dernieresConnexions } from '@/lib/serveur/connexions';
-import { dateFr } from '@/lib/regles';
+import { dateFr, dateIso } from '@/lib/regles';
 
 export const metadata = { title: 'Administration' };
 const DOMAINES: [string, string][] = [['fonction', 'Fonctions (métier)'], ['role', 'Rôles dans un centre'], ['statut_centre', 'Statuts d’un centre'], ['statut_societe', 'Statuts d’une société'], ['statut_personne', 'Statuts d’une personne'], ['type_contrat', 'Types de contrat']];
@@ -35,7 +35,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <PageHeader surTitre="Administration · réservé au référent" titre="Les réglages du référentiel" phrase="Qui a accès, comment les données évoluent, et ce qui les protège. Les autres utilisateurs ne voient pas cette page." recherche={false}
         chiffres={<>
         <KpiCard label="Comptes actifs" value={actifs.length} hint={'dont ' + actifs.filter((c) => c.role === 'referent').length + ' référent(s)'} />
-        <KpiCard label="Dernier changement" value={dernier ? depuis(dernier.le) : '—'} hint={dernier ? 'le ' + dateFr(dernier.le.toISOString().slice(0, 10)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'Aucun changement pour l’instant'} />
+        <KpiCard label="Dernier changement" value={dernier ? depuis(dernier.le) : '—'} hint={dernier ? 'le ' + dateFr(dateIso(dernier.le)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'Aucun changement pour l’instant'} />
         <KpiCard label="Connexions refusées" value={connexions.echecs24h} hint={connexions.echecs24h ? 'Ces dernières 24 h · voir l’onglet Contrôle' : 'Aucune ces dernières 24 h'} />
         </>} />
 

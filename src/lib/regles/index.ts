@@ -50,9 +50,14 @@ export const formaterNom = (s: string) => s.trim().toLowerCase().replace(/(^|[\s
 
 /** Recherche : accents, majuscules et espaces multiples ignorés. */
 export const normaliser = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** Code technique à partir d'un libellé : « Gérant principal » → « gerant_principal ». */
+export const enCode = (libelle: string, max = 60) => normaliser(libelle).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, max);
 
 // ---------- Dates ----------
-export const aujourdhui = () => new Date().toISOString().slice(0, 10);
+const PARIS = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** Date AAAA-MM-JJ à l'heure de Paris (minuit UTC n'est pas minuit en France : `toISOString` se trompe de jour en soirée). */
+export const dateIso = (d: Date) => PARIS.format(d);
+export const aujourdhui = () => dateIso(new Date());
 export const veille = (iso: string) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 export const enCours = (x: { dateDebut?: string | null; dateFin?: string | null }, jour = aujourdhui()) =>
   (!x.dateDebut || x.dateDebut <= jour) && (!x.dateFin || x.dateFin >= jour);
@@ -64,6 +69,13 @@ export const dateFr = (iso?: string | null) => {
   const mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][m - 1];
   return (j === 1 ? '1er' : String(j)) + ' ' + mois + ' ' + a;
 };
+
+/** Regroupe une liste par clé : un index, pour ne pas reparcourir la liste à chaque élément. */
+export function grouper<T, K>(liste: T[], cle: (x: T) => K): Map<K, T[]> {
+  const m = new Map<K, T[]>();
+  for (const x of liste) { const k = cle(x); const g = m.get(k); if (g) g.push(x); else m.set(k, [x]); }
+  return m;
+}
 
 // ---------- Complétude (règle 10, décision du 2 décembre 2026) ----------
 export const REQUIS = {
@@ -95,6 +107,11 @@ export function controleRattachement(mode: Mode | null, typeSociete: TypeSociete
 
 // ---------- Points « À faire » ----------
 export type Niveau = 'ko' | 'al' | 'ne';
+/** Libellé et ton d'affichage de chaque niveau, du plus important au moins important. */
+export const NIVEAUX: Record<Niveau, { libelle: string; ton: 'ko' | 'alerte' | 'neutre' }> = {
+  ko: { libelle: 'À corriger', ton: 'ko' }, al: { libelle: 'Important', ton: 'alerte' }, ne: { libelle: 'À compléter', ton: 'neutre' },
+};
+const ORDRE = Object.keys(NIVEAUX) as Niveau[];
 export type PointAFaire = { niveau: Niveau; type: string; titre: string; detail: string; lien: string; action: string; pourquoi: string };
 export type DonneesReseau = {
   boutiques: { id: number; codeBoutique: number; nomBoutique: string; modeExploitation: Mode | null; idSociete: number | null; statut: string; codePostal: string | null; ville: string | null; dateFin: string | null }[];
@@ -103,28 +120,30 @@ export type DonneesReseau = {
   affectations: { id: number; idPersonne: number; idBoutique: number | null; idSocieteEmployeur: number; role: string; estPrincipal: boolean; dateDebut: string; dateFin: string | null }[];
   contrats: { id: number; idBoutique: number; idSociete: number; dateDebut: string; dateFin: string | null }[];
 };
-const ORDRE: Niveau[] = ['ko', 'al', 'ne'];
 
 /** Liste « À faire », triée par importance. Les contrôles bloquants (chevauchements, gérants multiples) sont garantis par la base. */
 export function pointsAFaire(d: DonneesReseau, jour = aujourdhui()): PointAFaire[] {
   const out: PointAFaire[] = [];
   const soc = new Map(d.societes.map((s) => [s.id, s]));
+  const contratsDe = grouper(d.contrats.filter((c) => enCours(c, jour)), (c) => c.idBoutique);
+  const equipeDe = grouper(d.affectations.filter((a) => enCours(a, jour)), (a) => a.idBoutique);
   const actifs = d.boutiques.filter((b) => b.statut !== 'ferme' && (!b.dateFin || b.dateFin >= jour));
   for (const b of actifs) {
     const lien = '/centres/' + b.codeBoutique;
+    const equipe = equipeDe.get(b.id) ?? [];
     const s = b.idSociete ? soc.get(b.idSociete) : undefined;
     const err = controleRattachement(b.modeExploitation, s?.typeSociete ?? null);
     if (err) out.push({ niveau: 'ko', type: 'rattachement', titre: 'Exploitant incohérent', detail: b.nomBoutique, lien, action: 'Je corrige', pourquoi: err });
     if (!b.modeExploitation) out.push({ niveau: 'ne', type: 'mode', titre: 'Mode d’exploitation à compléter', detail: b.nomBoutique + ' · succursale ou franchise ?', lien, action: 'Je complète', pourquoi: 'Le fichier des centres ne dit pas si le centre est une succursale ou une franchise. C’est ce qui détermine sa société exploitante.' });
-    if (b.modeExploitation === 'franchise' && !d.contrats.some((c) => c.idBoutique === b.id && enCours(c, jour)))
+    if (b.modeExploitation === 'franchise' && !contratsDe.has(b.id))
       out.push({ niveau: 'al', type: 'sans_contrat', titre: 'Franchise sans contrat', detail: b.nomBoutique, lien, action: 'J’ajoute le contrat', pourquoi: 'Le contrat indique quelle société exploite le centre, et depuis quand.' });
-    if (b.statut === 'actif' && !d.affectations.some((a) => a.idBoutique === b.id && a.estPrincipal && enCours(a, jour)))
+    if (b.statut === 'actif' && !equipe.some((a) => a.estPrincipal))
       out.push({ niveau: 'al', type: 'sans_gerant', titre: 'Centre sans gérant principal', detail: b.nomBoutique, lien, action: 'Je désigne le gérant', pourquoi: 'Chaque centre ouvert a un gérant principal. C’est la personne à contacter, notamment pour l’audit.' });
-    const employesIncoherents = d.affectations.filter((a) => a.idBoutique === b.id && enCours(a, jour) && b.idSociete && a.idSocieteEmployeur !== b.idSociete);
-    if (employesIncoherents.length) out.push({ niveau: 'al', type: 'employeur', titre: 'Employeur à mettre à jour', detail: b.nomBoutique + ' · ' + employesIncoherents.length + ' personne' + (employesIncoherents.length > 1 ? 's' : ''), lien, action: 'Je mets à jour', pourquoi: 'L’employeur d’une personne est la société qui exploite le centre (le Siège pour une succursale).' });
+    const employesIncoherents = b.idSociete ? equipe.filter((a) => a.idSocieteEmployeur !== b.idSociete).length : 0;
+    if (employesIncoherents) out.push({ niveau: 'al', type: 'employeur', titre: 'Employeur à mettre à jour', detail: b.nomBoutique + ' · ' + employesIncoherents + ' personne' + (employesIncoherents > 1 ? 's' : ''), lien, action: 'Je mets à jour', pourquoi: 'L’employeur d’une personne est la société qui exploite le centre (le Siège pour une succursale).' });
   }
-  for (const s of d.societes.filter((x) => x.statut === 'actif')) {
-    if (s.typeSociete === 'franchisee' && !s.siren) out.push({ niveau: 'ne', type: 'siren', titre: 'SIREN à compléter', detail: s.raisonSociale, lien: '/societes?q=' + encodeURIComponent(s.raisonSociale), action: 'Je complète', pourquoi: 'Le SIREN identifie la société sans risque d’erreur.' });
+  for (const s of d.societes) {
+    if (s.statut === 'actif' && s.typeSociete === 'franchisee' && !s.siren) out.push({ niveau: 'ne', type: 'siren', titre: 'SIREN à compléter', detail: s.raisonSociale, lien: '/societes?q=' + encodeURIComponent(s.raisonSociale), action: 'Je complète', pourquoi: 'Le SIREN identifie la société sans risque d’erreur.' });
   }
   return out.sort((a, b) => ORDRE.indexOf(a.niveau) - ORDRE.indexOf(b.niveau));
 }

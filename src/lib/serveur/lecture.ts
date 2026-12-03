@@ -1,7 +1,7 @@
 /** Lectures : le réseau est petit (une centaine de centres), on charge tout et on calcule côté serveur. */
 import { and, desc, eq } from 'drizzle-orm';
 import { getDb, schema as S } from './db';
-import { pointsAFaire, etatFiche, enCours, aujourdhui, type DonneesReseau } from '../regles';
+import { pointsAFaire, etatFiche, enCours, aujourdhui, grouper, type DonneesReseau } from '../regles';
 
 export async function chargerReseau() {
   const db = getDb();
@@ -13,12 +13,16 @@ export async function chargerReseau() {
     db.select().from(S.contrat),
     db.select().from(S.referentielCode).orderBy(S.referentielCode.domaine, S.referentielCode.ordre),
   ]);
-  const libelle = (domaine: string, code: string | null | undefined) => (code ? codes.find((c) => c.domaine === domaine && c.code === code)?.libelle ?? code : '');
+  const libelles = new Map(codes.map((c) => [c.domaine + '~' + c.code, c.libelle]));
+  const libelle = (domaine: string, code: string | null | undefined) => (code ? libelles.get(domaine + '~' + code) ?? code : '');
+  /** Options d'une liste de choix : les valeurs actives, plus la valeur courante si elle a été désactivée (pour ne pas la perdre à l'enregistrement). */
+  const options = (domaine: string, courant?: string | null) => codes.filter((c) => c.domaine === domaine && (c.actif || c.code === courant)).map((c) => ({ v: c.code, l: c.libelle }));
   const jour = aujourdhui();
   const points = pointsAFaire({ boutiques, societes, personnes, affectations, contrats } as DonneesReseau, jour);
-  const bloquantsPar = (lien: string) => points.filter((p) => p.niveau === 'ko' && p.lien === lien).length;
-  const etatCentre = (b: (typeof boutiques)[number]) => etatFiche('boutique', b, bloquantsPar('/centres/' + b.codeBoutique));
-  return { boutiques, societes, personnes, affectations, contrats, codes, libelle, jour, points, etatCentre,
+  const bloquants = grouper(points.filter((p) => p.niveau === 'ko'), (p) => p.lien);
+  const etatCentre = (b: (typeof boutiques)[number]) => etatFiche('boutique', b, bloquants.get('/centres/' + b.codeBoutique)?.length ?? 0);
+  const ouverts = boutiques.filter((b) => b.statut !== 'ferme');
+  return { boutiques, ouverts, societes, personnes, affectations, contrats, codes, libelle, options, jour, points, etatCentre,
     enCours: <T extends { dateDebut: string | null; dateFin: string | null }>(x: T) => enCours(x, jour) };
 }
 export type Reseau = Awaited<ReturnType<typeof chargerReseau>>;

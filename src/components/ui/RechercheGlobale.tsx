@@ -36,19 +36,19 @@ export function RechercheGlobale() {
         <kbd className="hidden rounded-md border border-ia-bord px-2 text-sm text-ia-doux sm:inline" aria-hidden="true">/</kbd>
       </label>
       {ouvert && q.trim().length >= 2 && (
-        <div className="absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-auto rounded-ia border border-ia-bord bg-white p-2 text-ia-titre shadow-ia" role="listbox" aria-label="Résultats">
+        <nav className="absolute inset-x-0 top-full z-40 mt-2 max-h-[60vh] overflow-auto rounded-ia border border-ia-bord bg-white p-2 text-ia-titre shadow-ia" aria-label="Résultats de la recherche">
           {!res.length && <p className="m-0 p-3 text-ia-doux">Aucun résultat pour « {q} ».</p>}
           {groupes.map((g) => (
             <div key={g} className="py-1">
               <p className="m-0 px-3 py-1 text-xs font-semibold tracking-widest text-ia-doux uppercase">{g}</p>
               {res.filter((r) => r.groupe === g).map((r) => (
-                <Link key={r.lien} href={r.lien} role="option" aria-selected="false" className="flex min-h-11 flex-col justify-center rounded-ia px-3 py-1.5 hover:bg-ia-gris focus:bg-ia-gris" onClick={() => setOuvert(false)}>
+                <Link key={r.lien} href={r.lien} className="flex min-h-11 flex-col justify-center rounded-ia px-3 py-1.5 hover:bg-ia-gris focus:bg-ia-gris" onClick={() => setOuvert(false)}>
                   <span className="font-semibold">{r.libelle}</span><span className="text-sm text-ia-doux">{r.detail}</span>
                 </Link>
               ))}
             </div>
           ))}
-        </div>
+        </nav>
       )}
     </div>
   );

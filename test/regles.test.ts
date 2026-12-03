@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   deduireLocalisation, formaterTelephone, formaterNom, sirenValide, emailValide, veille, enCours, seChevauchent,
-  etatFiche, controleRattachement, pointsAFaire, trier, basculerCritere, correspond, dateFr,
+  etatFiche, controleRattachement, pointsAFaire, trier, basculerCritere, correspond, dateFr, dateIso, enCode, grouper,
 } from '../src/lib/regles';
 
 describe('localisation (règle 8)', () => {
@@ -98,5 +98,24 @@ describe('tri multi-critère et recherche', () => {
   it('recherche sans accents, tous les mots', () => {
     expect(correspond('Île-de-France Chelles', 'ile chelles')).toBe(true);
     expect(correspond('Île-de-France Chelles', 'ile meaux')).toBe(false);
+  });
+});
+
+describe('utilitaires', () => {
+  it('la date du jour suit l’heure de Paris, pas UTC', () => {
+    expect(dateIso(new Date('2026-07-01T22:30:00Z'))).toBe('2026-07-02'); // 00 h 30 à Paris en été
+    expect(dateIso(new Date('2026-01-15T23:30:00Z'))).toBe('2026-01-16'); // 00 h 30 à Paris en hiver
+    expect(dateIso(new Date('2026-03-10T12:00:00Z'))).toBe('2026-03-10');
+  });
+  it('fabrique un code technique à partir d’un libellé', () => {
+    expect(enCode('Gérant principal')).toBe('gerant_principal');
+    expect(enCode('  Sociétés & co. ')).toBe('societes_co');
+    expect(enCode('Listes de choix')).toBe('listes_de_choix');
+  });
+  it('regroupe par clé en gardant l’ordre', () => {
+    const g = grouper([{ b: 1, n: 'a' }, { b: 2, n: 'b' }, { b: 1, n: 'c' }], (x) => x.b);
+    expect(g.get(1)?.map((x) => x.n)).toEqual(['a', 'c']);
+    expect(g.get(2)?.length).toBe(1);
+    expect(g.has(3)).toBe(false);
   });
 });

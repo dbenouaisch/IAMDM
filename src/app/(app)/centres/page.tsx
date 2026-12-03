@@ -10,7 +10,7 @@ export default async function Centres({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const r = await chargerReseau();
   const lignes = lignesCentres(r);
-  const ouverts = r.boutiques.filter((b) => b.statut !== 'ferme');
+  const ouverts = r.ouverts;
   const filtres: Filtre[] = [
     ...(sp.region ? [{ id: 'region', libelle: sp.region, tag: 'r:' + sp.region }] : []),
     ...(sp.dep ? [{ id: 'dep', libelle: 'Département ' + sp.dep, tag: 'd:' + sp.dep }] : []),
