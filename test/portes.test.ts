@@ -71,4 +71,51 @@ d('portes externes', () => {
     }
     expect(await dernier()).toMatchObject({ reussi: false, statut: 404, id_acces: idAcces });
   });
+
+  const mcp = async (corps: unknown, c: string | null = cle) => {
+    const M = await import('../src/lib/serveur/porte-mcp');
+    const rep = await M.repondreMcp(new Request('http://x/api/mcp', { method: 'POST', body: JSON.stringify(corps),
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(c ? { authorization: 'Bearer ' + c } : {}) } }));
+    return { statut: rep.status, corps: await rep.json() };
+  };
+  const appel = (name: string, args: unknown = {}) => mcp({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+
+  it('MCP : sans clé → 401 ; initialize et liste des 8 outils', async () => {
+    const init = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } } };
+    const refus = await mcp(init, null);
+    expect(refus.statut).toBe(401); expect(refus.corps).toEqual({ erreur: 'Clé absente ou refusée.' });
+    expect(await dernier()).toMatchObject({ porte: 'mcp', reussi: false, statut: 401, id_acces: null });
+    const ok = await mcp(init);
+    expect(ok.statut).toBe(200); expect(ok.corps.result.serverInfo.name).toBe('referentiel-ideal-audition');
+    const liste = await mcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+    expect(liste.corps.result.tools.map((t: { name: string }) => t.name).sort()).toEqual(
+      ['chercher', 'lire_centre', 'lire_personne', 'lire_societe', 'lister_centres', 'lister_personnes', 'lister_societes', 'listes_de_choix']);
+    const M = await import('../src/lib/serveur/porte-mcp');
+    expect(M.OUTILS_MCP.length).toBe(8);
+  });
+
+  it('MCP : lectures par outil, notées dans l’historique', async () => {
+    const c = await appel('lire_centre', { code });
+    expect(c.statut).toBe(200); expect(c.corps.result.isError).toBeFalsy();
+    expect(JSON.parse(c.corps.result.content[0].text).societeExploitante.raisonSociale).toBe('Audition Est SAS');
+    expect(await dernier()).toMatchObject({ porte: 'mcp', cible: 'lire_centre', reussi: true, statut: 200, id_acces: idAcces });
+    expect(JSON.parse((await appel('lister_centres', { statut: 'ferme' })).corps.result.content[0].text)).toEqual([]);
+    expect(JSON.parse((await appel('lire_personne', { matricule })).corps.result.content[0].text).email).toBe('anne@exemple.fr');
+    expect(JSON.parse((await appel('chercher', { q: 'chelles' })).corps.result.content[0].text)[0].groupe).toBe('Centres');
+    expect(JSON.parse((await appel('listes_de_choix')).corps.result.content[0].text).role[0].code).toBe('gerant');
+    expect(JSON.parse((await appel('lister_societes')).corps.result.content[0].text).length).toBe(2);
+  });
+
+  it('MCP : fiche introuvable, argument manquant, outil inconnu → erreur propre, notée refusée', async () => {
+    const abs = await appel('lire_centre', { code: 999999 });
+    expect(abs.corps.result.isError).toBe(true); expect(abs.corps.result.content[0].text).toBe('Introuvable.');
+    expect(await dernier()).toMatchObject({ cible: 'lire_centre', reussi: false });
+    for (const r of [await appel('lire_centre', {}), await appel('lire_centre', { code: 'abc' }), await appel('inconnu')]) {
+      expect(r.statut).toBe(200); expect(r.corps.error ?? (r.corps.result.isError ? r.corps.result : null)).toBeTruthy();
+    }
+    expect(await dernier()).toMatchObject({ cible: 'inconnu', reussi: false, id_acces: idAcces });
+    const M = await import('../src/lib/serveur/porte-mcp');
+    const mauvais = await M.repondreMcp(new Request('http://x/api/mcp', { method: 'POST', body: 'pas du json', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: 'Bearer ' + cle } }));
+    expect(mauvais.status).toBeGreaterThanOrEqual(400); expect(mauvais.status).toBeLessThan(500);
+  });
 });
