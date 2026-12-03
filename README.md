@@ -9,6 +9,7 @@ La source unique et fiable des centres, sociétés et personnes du réseau. Cons
   *Je change d'exploitant · J'ajoute quelqu'un à l'équipe · Quelqu'un quitte l'équipe · Je corrige une information · Je ferme le centre* (et *J'ouvre un centre* depuis la liste).
   L'application fait le reste : contrats, employeurs, dates, historique.
 - **Administration** : le référent fait l'export et la mise à jour Excel, les listes de choix, l'historique ; l'administrateur gère en plus les comptes, les connexions et la sauvegarde.
+- **Accès externes** (administrateur) : d'autres outils lisent le référentiel, sans le modifier, par une API (`/api/v1`) ou par MCP (`/api/mcp`) ; une clé par outil, créée et coupée dans l'Administration.
 - **4 rôles** : Lecteur (consulte), Utilisateur (fait les gestes), Référent (soigne les données), Administrateur (tous les pouvoirs).
 
 ## Démarrer

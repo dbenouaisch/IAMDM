@@ -5,13 +5,15 @@
  * Chaque appel, réussi ou refusé, est noté dans `appel_externe`. Pas d'import 'server-only' : vitest charge ce module.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { getDb, schema as S } from './db';
 import { Refus } from './erreurs';
 import { journaliser } from './gestes';
 
 type Auteur = string;
 export const PURGE_DEFAUT = 60, PURGE_MAX = 3650;
+/** Au-delà de 20 appels refusés (401) en 15 minutes depuis une même adresse, les refus suivants ne sont plus notés. */
+export const FREIN_REFUS = { max: 20, minutes: 15 } as const;
 
 export const genererCle = () => 'mdm_' + randomBytes(32).toString('base64url');
 export const empreinteDe = (cle: string) => createHash('sha256').update(cle).digest('hex');
@@ -68,6 +70,13 @@ export type Appel = { idAcces: number | null; porte: 'api' | 'mcp'; cible: strin
 /** Note un appel. Ne lève jamais : une lecture ne doit pas échouer parce que son historique n'a pas pu s'écrire. */
 export async function noterAppel(a: Appel): Promise<void> {
   try {
+    if (a.statut === 401 && a.ip) {
+      // Frein : une adresse qui enchaîne les clés refusées ne doit pas pouvoir gonfler l'historique sans fin.
+      const P = S.appelExterne;
+      const [r] = await getDb().select({ n: sql<number>`count(*)::int` }).from(P)
+        .where(and(eq(P.ip, a.ip.slice(0, 64)), eq(P.statut, 401), gte(P.le, new Date(Date.now() - FREIN_REFUS.minutes * 60_000))));
+      if (r.n >= FREIN_REFUS.max) return;
+    }
     await getDb().insert(S.appelExterne).values({ idAcces: a.idAcces, porte: a.porte, cible: a.cible.slice(0, 300), reussi: a.statut < 400, statut: a.statut, ip: a.ip?.slice(0, 64) ?? null });
   } catch (e) { console.error('Appel externe non noté :', e); }
 }

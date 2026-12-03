@@ -34,6 +34,9 @@ src/lib/regles/index.ts      Règles PURES (localisation, formats, complétude, 
 src/lib/serveur/gestes.ts    Les 5 gestes métier + corrections : 1 geste = 1 transaction + journal
 src/lib/serveur/comptes.ts   Comptes : création, mot de passe, activation (jamais le mot de passe au journal ; toujours 1 administrateur actif)
 src/lib/serveur/connexions.ts  Journal des connexions (table `connexion`) + frein : 5 échecs/compte ou 20/adresse IP en 15 min
+src/lib/serveur/acces-externe.ts  Accès externes : clés (empreinte seule en base), historique des appels (`appel_externe`), purge
+src/lib/serveur/lecture-externe.ts  Ce que les outils externes lisent (fonctions pures sur `chargerReseau`)
+src/lib/serveur/porte-api.ts · porte-mcp.ts  Les deux portes : API `/api/v1/…` (JSON) et MCP `/api/mcp` (8 outils), mêmes lectures
 src/lib/serveur/lecture.ts   Lectures (le réseau est petit : tout est chargé, calculé côté serveur)
 src/lib/serveur/vues.ts      Mise en forme des listes (une « Ligne » par carte)
 src/lib/serveur/erreurs.ts   Refus métier + traduction des erreurs PostgreSQL en phrases simples
@@ -46,12 +49,12 @@ drizzle/0001_regles.sql      Règles portées par la base (voir plus bas)
 
 ## Règles non négociables
 1. **Le modèle de données fait foi** (`docs/MODELE.md`). Fonction ≠ rôle. L'employeur se déduit de l'affectation (centre vide = poste au Siège, employeur le Siège, jamais gérant principal). La société exploitante d'une franchise = contrat en cours.
-2. **Aucune suppression** (déclencheur SQL) : on passe au statut inactif / fermé. Codes métier (`code_boutique`, `code`, `matricule`) **figés** et jamais réutilisés (séquences).
+2. **Aucune suppression** (déclencheur SQL) : on passe au statut inactif / fermé. Seule exception : l'historique des appels externes (`appel_externe`), purgé par l'administrateur, purge tracée au journal. Codes métier (`code_boutique`, `code`, `matricule`) **figés** et jamais réutilisés (séquences).
 3. **La base garantit** : pas de chevauchement d'affectations (même personne, même centre), un seul gérant principal à une date, un seul contrat à une date par centre, un seul Siège. Ne jamais contourner ces contraintes ; traduire l'erreur dans `erreurs.ts`.
 4. **Chaque écriture passe par un geste** de `gestes.ts`, dans une transaction, avec une ligne de `journal` (qui, quand, avant, après). Jamais d'écriture directe depuis une page.
 5. **Règle 10 (décision du 2 décembre 2026)** : plus de validation manuelle. Une fiche est *Complète* si ses champs obligatoires sont remplis et qu'elle n'a aucun point bloquant (`etatFiche`). Seules les fiches complètes servent au suivi.
 6. **N'invente jamais** un prix, une garantie ou une adresse de centre : données du projet uniquement, sinon « Information à compléter » (`INFO`).
-7. **Sécurité des accès** : toute page ou action appelle `exigerSession` (routes `/api` : `sessionValide`), qui relit le compte en base et compare `version_session` à celle du jeton. Tout changement de mot de passe, de rôle ou d'accès augmente `version_session` (sessions ouvertes fermées). Chaque tentative de connexion est notée dans `connexion` (jamais le mot de passe) ; message d'échec toujours identique. En-têtes (CSP, etc.) dans `next.config.ts` : n'y ajouter une source externe qu'en connaissance de cause.
+7. **Sécurité des accès** : toute page ou action appelle `exigerSession` (routes `/api` : `sessionValide`), qui relit le compte en base et compare `version_session` à celle du jeton. Tout changement de mot de passe, de rôle ou d'accès augmente `version_session` (sessions ouvertes fermées). Chaque tentative de connexion est notée dans `connexion` (jamais le mot de passe) ; message d'échec toujours identique. Portes externes (`/api/v1`, `/api/mcp`) : hors session (exception dans `src/proxy.ts`), contrôlées par `verifierCle` ; **lecture seule**, jamais de comptes, connexions, indicateurs ni journal ; la clé n'est jamais stockée ni journalisée. En-têtes (CSP, etc.) dans `next.config.ts` : n'y ajouter une source externe qu'en connaissance de cause.
 8. Textes : français, phrases courtes, chaleureux, sans jargon. Boutons à la première personne (« J'ouvre un centre »).
 
 ## Norme UI (résumé — détail dans `docs/NORME-UI.md`)

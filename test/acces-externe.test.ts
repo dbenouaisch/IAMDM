@@ -77,4 +77,13 @@ d('accès externes sur une vraie base', () => {
     expect((await A.derniersAppels(50)).length).toBe(1);
     expect((await A.listerAcces()).map((x) => x.nom)).toEqual(['Claude', 'Echo']);
   });
+
+  it('frein : au-delà de 20 refus en 15 minutes depuis une même adresse, les refus suivants ne sont plus notés', async () => {
+    await q('DELETE FROM appel_externe');
+    for (let i = 0; i < A.FREIN_REFUS.max + 5; i++) await A.noterAppel({ idAcces: null, porte: 'api', cible: '/centres', statut: 401, ip: '9.9.9.9' });
+    expect((await q(`SELECT count(*)::int n FROM appel_externe WHERE ip='9.9.9.9'`))[0].n).toBe(A.FREIN_REFUS.max);
+    await A.noterAppel({ idAcces: null, porte: 'api', cible: '/centres', statut: 401, ip: '8.8.8.8' });
+    await A.noterAppel({ idAcces: null, porte: 'api', cible: '/centres', statut: 200, ip: '9.9.9.9' });
+    expect((await q(`SELECT count(*)::int n FROM appel_externe`))[0].n).toBe(A.FREIN_REFUS.max + 2);
+  });
 });
