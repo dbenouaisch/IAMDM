@@ -83,7 +83,7 @@ export function ListeCodes({ domaine, libelle, codes }: { domaine: string; libel
   );
 }
 
-export type CompteVue = { id: number; identifiant: string; nom: string; role: Role; actif: boolean; moi: boolean };
+export type CompteVue = { id: number; identifiant: string; nom: string; role: Role; actif: boolean; moi: boolean; vu: string };
 type Remise = { titre: string; identifiant: string; motDePasse: string };
 
 const OPTIONS_ROLES = ROLES.map((r) => ({ v: r, l: INFO_ROLES[r].libelle }));
@@ -101,59 +101,73 @@ export function Comptes({ comptes }: { comptes: CompteVue[] }) {
   const [recent, setRecent] = useState<string | null>(null);
   const [filtre, setFiltre] = useState<Role | null>(null);
   const tries = [...comptes].sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'));
-  const actifs = comptes.filter((c) => c.actif);
-  const parRole = (r: Role) => actifs.filter((c) => c.role === r).length;
+  const actifs = comptes.filter((c) => c.actif).length;
   const visibles = filtre ? tries.filter((c) => c.role === filtre) : tries;
+  const pastille = (r: Role | null, libelle: string, n: number) => (
+    <button key={r ?? 'tous'} type="button" aria-pressed={filtre === r} onClick={() => setFiltre(r)}
+      className={'min-h-9 rounded-full border px-3 text-[14px] transition-colors ' + (filtre === r ? 'border-ia-titre bg-ia-titre text-white' : 'border-ia-bord bg-white text-ia-texte hover:border-ia-marine/50')}>
+      {libelle}<span className="ml-1.5 opacity-60">{n}</span>
+    </button>
+  );
   return (
-    <div className="flex flex-col gap-6">
-      <section aria-labelledby="t-roles" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h3 id="t-roles" className="m-0 text-[19px] font-bold">Les quatre rôles</h3>
-          <p className="m-0 text-[15px] text-ia-doux">Chaque rôle fait tout ce que fait le précédent, plus ce qui est indiqué. Donnez à chacun le plus petit rôle qui lui suffit. Touchez un rôle pour ne voir que ses comptes.</p>
-        </div>
-        <ol className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
-          {ROLES.map((r, i) => {
-            const info = INFO_ROLES[r];
-            const choisi = filtre === r;
-            return (
-              <li key={r}>
-                <button type="button" aria-pressed={choisi} onClick={() => setFiltre(choisi ? null : r)}
-                  className={'flex h-full w-full flex-col gap-2 rounded-ia border bg-white p-4 text-left transition-shadow hover:shadow-ia ' + (choisi ? 'border-ia-marine ring-2 ring-ia-marine/20' : 'border-ia-bord')}>
-                  <span className="flex items-center justify-between gap-2">
-                    <StatusBadge ton={info.ton}>{info.libelle}</StatusBadge>
-                    <span className="text-sm text-ia-doux">{parRole(r)} compte{parRole(r) > 1 ? 's' : ''}</span>
-                  </span>
-                  <span className="text-[15px] font-semibold text-ia-titre">{info.pourQui}</span>
-                  {i > 0 && <span className="text-sm font-bold uppercase tracking-wider text-ia-doux">Tout le rôle {INFO_ROLES[ROLES[i - 1]].libelle}, plus :</span>}
-                  <ul className="m-0 flex flex-col gap-1 pl-5 text-[15px] text-ia-texte">{info.ajoute.map((a) => <li key={a}>{a}</li>)}</ul>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-
-      {remise && <RemiseIdentifiants r={remise} onFermer={() => setRemise(null)} />}
-
-      <section aria-labelledby="t-comptes" className="carte flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h3 id="t-comptes" className="m-0 text-[19px] font-bold">{filtre ? 'Comptes ' + INFO_ROLES[filtre].libelle : 'Tous les comptes'}</h3>
-            <p className="m-0 text-[15px] text-ia-doux">{actifs.length} compte{actifs.length > 1 ? 's' : ''} actif{actifs.length > 1 ? 's' : ''}{comptes.length > actifs.length ? ' · ' + (comptes.length - actifs.length) + ' désactivé' + (comptes.length - actifs.length > 1 ? 's' : '') : ''}
-              {filtre && <> · <button type="button" className="btn-lien" onClick={() => setFiltre(null)}>Je vois tous les comptes</button></>}</p>
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <section aria-labelledby="t-comptes" className="min-w-0 overflow-hidden rounded-hero border border-ia-bord bg-white shadow-ia">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ia-gris px-5 py-3.5">
+          <div>
+            <h3 id="t-comptes" className="m-0 text-[17px] font-bold">Les comptes</h3>
+            <p className="m-0 text-[14px] text-ia-doux">{actifs} actif{actifs > 1 ? 's' : ''}{comptes.length > actifs ? ' · ' + (comptes.length - actifs) + ' désactivé' + (comptes.length - actifs > 1 ? 's' : '') : ''}</p>
           </div>
-          {!ajout && <button type="button" className="btn-secondaire" onClick={() => { setAjout(true); setRemise(null); }}>J’ajoute un utilisateur</button>}
+          {!ajout && <button type="button" className="btn-principal" onClick={() => { setAjout(true); setRemise(null); setFiltre(null); }}>J’ajoute un utilisateur</button>}
         </div>
-
-        {ajout && <NouvelUtilisateur onAnnuler={() => setAjout(false)} onCree={(r) => { setAjout(false); setRemise(r); setRecent(r.identifiant); setFiltre(null); }} />}
-
-        {visibles.length === 0 ? <p className="m-0">Aucun compte avec ce rôle pour l’instant.</p> : (
-          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
-            {visibles.map((c) => <LigneCompte key={c.id} c={c} recent={c.identifiant === recent} onRemise={setRemise} />)}
-          </ul>
-        )}
+        <div className="flex flex-col gap-4 p-3 sm:p-4">
+          {remise && <RemiseIdentifiants r={remise} onFermer={() => setRemise(null)} />}
+          {ajout && <NouvelUtilisateur onAnnuler={() => setAjout(false)} onCree={(r) => { setAjout(false); setRemise(r); setRecent(r.identifiant); }} />}
+          <div role="group" aria-label="Filtrer par rôle" className="flex flex-wrap gap-1.5 px-1">
+            {pastille(null, 'Tous', comptes.length)}
+            {ROLES.map((r) => pastille(r, INFO_ROLES[r].libelle, comptes.filter((c) => c.role === r).length))}
+          </div>
+          {visibles.length === 0 ? <p className="m-0 px-2 py-3 text-ia-doux">Aucun compte avec ce rôle pour l’instant.</p> : (
+            <ul className="m-0 flex list-none flex-col p-0">
+              {visibles.map((c) => <LigneCompte key={c.id} c={c} recent={c.identifiant === recent} onRemise={setRemise} />)}
+            </ul>
+          )}
+        </div>
       </section>
+      <EchelleRoles />
     </div>
+  );
+}
+
+/** Les quatre rôles en échelle : chaque marche ajoute un cercle de droits. */
+function EchelleRoles() {
+  return (
+    <aside aria-labelledby="t-roles" className="overflow-hidden rounded-hero border border-ia-bord bg-white shadow-ia xl:sticky xl:top-36">
+      <div className="border-b border-ia-gris px-5 py-3.5">
+        <h3 id="t-roles" className="m-0 text-[17px] font-bold">Les quatre rôles</h3>
+        <p className="m-0 text-[14px] text-ia-doux">Chaque rôle fait tout ce que fait le précédent.</p>
+      </div>
+      <ol className="relative m-0 flex list-none flex-col gap-1 px-5 py-3">
+        <span aria-hidden="true" className="absolute bottom-8 left-[33px] top-7 w-0.5 bg-gradient-to-b from-ia-bord to-ia-orange" />
+        {ROLES.map((r, i) => {
+          const info = INFO_ROLES[r];
+          const dernier = i === ROLES.length - 1;
+          return (
+            <li key={r} className="relative grid grid-cols-[28px_1fr] gap-3 py-2">
+              <span aria-hidden="true" className={'grid h-7 w-7 place-items-center rounded-full border-2 bg-white font-titre text-xs font-extrabold ' + (dernier ? 'border-ia-orange text-ia-orange-texte' : 'border-ia-bord text-ia-doux')}>{i + 1}</span>
+              <details className="group min-w-0">
+                <summary className="flex cursor-pointer list-none flex-col [&::-webkit-details-marker]:hidden">
+                  <span className="mb-0.5"><StatusBadge ton={info.ton}>{info.libelle}</StatusBadge></span>
+                  <span className="text-[14px] leading-snug text-ia-doux">{info.pourQui}</span>
+                  <span className="text-[13px] font-semibold text-ia-marine underline underline-offset-2 group-open:hidden">Voir le détail</span>
+                </summary>
+                <ul className="m-0 mt-1.5 flex flex-col gap-0.5 pl-4 text-[14px] text-ia-texte">{info.ajoute.map((a) => <li key={a}>{a}</li>)}</ul>
+              </details>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="m-0 border-t border-ia-gris bg-ia-fond px-5 py-3 text-[14px] text-ia-doux">Dans le doute, choisissez Utilisateur : le rôle se change à tout moment.</p>
+    </aside>
   );
 }
 
@@ -233,25 +247,26 @@ function LigneCompte({ c, recent, onRemise }: { c: CompteVue; recent: boolean; o
   const fermer = <button type="button" className="btn-lien" onClick={() => { setMode(null); setMdp(''); }}>Annuler</button>;
   const cache = <input type="hidden" name="id" value={c.id} />;
   return (
-    <li className={'flex flex-col gap-3 rounded-ia border p-4 transition-shadow ' + (recent ? 'border-statut-ok-texte/50 shadow-ia ' : 'border-ia-bord ') + (c.actif ? 'bg-white' : 'bg-ia-fond')}>
-      <div className="flex items-start gap-3">
-        <span aria-hidden="true" className={'grid h-11 w-11 flex-none place-items-center rounded-full font-titre font-bold ' + (c.actif ? 'bg-ia-marine text-white' : 'bg-ia-gris text-ia-doux')}>{c.nom.trim().slice(0, 1).toUpperCase()}</span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className={'font-semibold ' + (c.actif ? 'text-ia-titre' : 'text-ia-doux')}>{c.nom}{c.moi && <span className="font-normal text-ia-doux"> · vous</span>}</span>
-          <span className="break-all text-[15px] text-ia-doux">{c.identifiant}</span>
+    <li className={'flex flex-col gap-2 border-t border-ia-gris px-2 py-2.5 first:border-t-0 sm:px-3 ' + (recent ? 'rounded-ia bg-statut-ok-fond/60 ' : '') + (c.actif ? '' : 'opacity-80')}>
+      <div className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[40px_minmax(0,1.3fr)_minmax(0,0.8fr)_auto_auto]">
+        <span aria-hidden="true" className={'grid h-10 w-10 place-items-center rounded-full font-titre font-bold ' + (c.actif ? 'bg-gradient-to-br from-ia-marine to-ia-nuit text-white' : 'bg-ia-gris text-ia-doux')}>{c.nom.trim().slice(0, 1).toUpperCase()}</span>
+        <div className="flex min-w-0 flex-col">
+          <span className={'truncate font-semibold ' + (c.actif ? 'text-ia-titre' : 'text-ia-doux')}>{c.nom}{c.moi && <span className="font-normal text-ia-doux"> · vous</span>}</span>
+          <span className="truncate text-[14px] text-ia-doux">{c.identifiant}</span>
         </div>
-        <div className="flex flex-col items-end gap-1.5">
+        <span className="hidden text-[14px] text-ia-doux md:block">{c.actif ? c.vu : 'Désactivé'}</span>
+        <span className="flex flex-wrap justify-end gap-1.5">
           {recent && <StatusBadge ton="ok">Nouveau</StatusBadge>}
           <StatusBadge ton={INFO_ROLES[c.role].ton}>{INFO_ROLES[c.role].libelle}</StatusBadge>
           {!c.actif && <StatusBadge ton="ko">Désactivé</StatusBadge>}
-        </div>
+        </span>
+        {!mode && (
+          <span className="col-span-full flex flex-wrap gap-x-4 pl-[52px] md:col-span-1 md:pl-0">
+            {c.actif && <button type="button" className="btn-lien" onClick={() => setMode('mdp')}>{c.moi ? 'Mon mot de passe' : 'Mot de passe'}</button>}
+            <button type="button" className="btn-lien" onClick={() => setMode('modif')}>{c.actif ? 'Rôle ou accès' : 'Je réactive'}</button>
+          </span>
+        )}
       </div>
-      {!mode && (
-        <div className="flex flex-wrap gap-x-5 border-t border-ia-gris pt-2">
-          {c.actif && <button type="button" className="btn-lien" onClick={() => setMode('mdp')}>{c.moi ? 'Je change mon mot de passe' : 'Mot de passe oublié'}</button>}
-          <button type="button" className="btn-lien" onClick={() => setMode('modif')}>{c.actif ? 'Rôle ou accès' : 'Je réactive ce compte'}</button>
-        </div>
-      )}
       {mode === 'mdp' && (
         <Formulaire action={A.definirMotDePasse} bouton="J’enregistre le mot de passe" discret secondaire={fermer} className="deplie border-t border-ia-gris pt-3"
           apres={() => { onRemise({ titre: 'Nouveau mot de passe pour ' + c.nom, identifiant: c.identifiant, motDePasse: mdp }); setMode(null); setMdp(''); }}>

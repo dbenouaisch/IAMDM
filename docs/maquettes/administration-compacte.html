@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette · Administration compacte</title>
+<style>
+  :root{
+    --orange:#FF6701; --orange-t:#C2410C; --marine:#30395C; --nuit:#1E2333; --gris:#F1F2F6; --fond:#FAFBFD;
+    --texte:#3B495B; --doux:#5B6678; --titre:#1E2534; --bord:#DDE0E8; --hero:#D5D9E6;
+    --ok:#166534; --okf:#ECFDF3; --al:#9A3412; --alf:#FFF4EC; --ko:#9F1239; --kof:#FFF1F3; --ne:#3B495B; --nef:#F1F2F6;
+    --r:14px; --ombre:0 1px 2px rgba(30,35,51,.04),0 8px 24px -12px rgba(30,35,51,.14);
+  }
+  *{box-sizing:border-box} body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.5 "Open Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  h1,h2,h3,.titre{font-family:Raleway,"Open Sans",sans-serif;color:var(--titre);margin:0;letter-spacing:-.01em}
+  .page{max-width:1360px;margin:0 auto;padding:0 32px 48px;display:flex;flex-direction:column;gap:20px}
+  /* Menu */
+  .menu{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--bord)}
+  .menu .in{max-width:1360px;margin:0 auto;padding:0 32px;height:60px;display:flex;align-items:center;gap:28px}
+  .marque{font:700 17px Raleway,sans-serif;color:var(--titre)} .marque i{color:var(--orange);font-style:normal}
+  .menu a{color:var(--texte);text-decoration:none;font-size:15.5px} .menu .pas{background:var(--alf);color:var(--orange-t);border-radius:99px;padding:1px 8px;font-size:13px;font-weight:700;margin-left:6px}
+  .menu .droite{margin-left:auto;display:flex;gap:18px;align-items:center} .menu .actif{color:var(--marine);font-weight:700}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--marine);color:#fff;display:grid;place-items:center;font:700 14px Raleway,sans-serif}
+  /* Bandeau */
+  .bandeau{margin-top:20px;border-radius:18px;background:radial-gradient(120% 140% at 100% 0,#4a3a55 0,transparent 45%),linear-gradient(135deg,var(--nuit),var(--marine));color:#fff;box-shadow:0 18px 40px -24px rgba(30,35,51,.6);position:relative;overflow:hidden}
+  .bandeau::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:linear-gradient(90deg,var(--orange),#FFB27A)}
+  .bandeau .haut{display:flex;align-items:center;gap:22px;padding:22px 28px}
+  .logo{width:52px;height:52px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;font:800 20px Raleway,sans-serif}
+  .sur{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#FFB27A}
+  .bandeau h1{color:#fff;font-size:28px;font-weight:800;line-height:1.15}
+  .bandeau p{margin:2px 0 0;color:var(--hero);font-size:15px}
+  .chiffres{margin-left:auto;display:flex;border-left:1px solid rgba(255,255,255,.12)}
+  .chiffre{padding:2px 24px;border-right:1px solid rgba(255,255,255,.12);min-width:150px}
+  .chiffre:last-child{border-right:0}
+  .chiffre b{display:block;font:800 26px/1.1 Raleway,sans-serif;color:#fff} .chiffre span{font-size:13px;color:var(--hero)} .chiffre small{display:block;font-size:12px;color:#9aa1b8}
+  /* Onglets : contrôle segmenté */
+  .barre{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .onglets{display:inline-flex;background:#fff;border:1px solid var(--bord);border-radius:12px;padding:4px;box-shadow:var(--ombre)}
+  .onglets a{display:flex;flex-direction:column;padding:6px 18px;border-radius:9px;text-decoration:none;min-height:44px;justify-content:center}
+  .onglets a small{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--orange-t)}
+  .onglets a span{font:700 15px Raleway,sans-serif;color:var(--titre)}
+  .onglets a.on{background:var(--marine)} .onglets a.on small{color:#FFB27A} .onglets a.on span{color:#fff}
+  .intro{flex:1;min-width:280px;color:var(--doux);font-size:15px;border-left:3px solid var(--orange);padding-left:14px}
+  .intro b{color:var(--titre);font:700 17px Raleway,sans-serif;display:block}
+  /* Mise en page 2 colonnes */
+  .grille{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+  .carte{background:#fff;border:1px solid var(--bord);border-radius:var(--r);box-shadow:var(--ombre)}
+  .entete{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--gris)}
+  .entete h2{font-size:17px} .entete p{margin:0;font-size:13.5px;color:var(--doux)}
+  .btn{font:600 15px "Open Sans",sans-serif;border-radius:10px;padding:9px 16px;min-height:44px;border:1px solid var(--marine);background:#fff;color:var(--marine);cursor:pointer}
+  .btn.plein{background:var(--orange);border-color:var(--orange);color:#fff}
+  .lien{background:none;border:0;color:var(--marine);font:600 14px "Open Sans",sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:10px 4px;min-height:44px}
+  /* Filtres de rôle */
+  .filtres{display:flex;gap:6px;padding:12px 18px 0;flex-wrap:wrap}
+  .pastille{border:1px solid var(--bord);background:#fff;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:36px;color:var(--texte)}
+  .pastille.on{background:var(--titre);border-color:var(--titre);color:#fff} .pastille em{font-style:normal;opacity:.65;margin-left:4px}
+  /* Lignes de comptes */
+  .comptes{list-style:none;margin:0;padding:6px 8px 8px}
+  .compte{display:grid;grid-template-columns:40px minmax(0,1.4fr) minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px;border-radius:10px}
+  .compte:hover{background:var(--fond)} .compte + .compte{border-top:1px solid var(--gris)}
+  .ini{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--marine),var(--nuit));color:#fff;display:grid;place-items:center;font:700 15px Raleway,sans-serif}
+  .compte.off .ini{background:var(--gris);color:var(--doux)} .compte.off .nom{color:var(--doux)}
+  .nom{font-weight:600;color:var(--titre)} .nom small{font-weight:400;color:var(--doux)} .id{font-size:14px;color:var(--doux);word-break:break-all}
+  .der{font-size:13.5px;color:var(--doux)}
+  .badge{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+  .b-ne{background:var(--nef);color:var(--ne)} .b-ok{background:var(--okf);color:var(--ok)} .b-al{background:var(--alf);color:var(--al)} .b-ko{background:var(--kof);color:var(--ko)}
+  .actions{display:flex;gap:2px}
+  /* Rôles : échelle compacte */
+  .echelle{list-style:none;margin:0;padding:8px 18px 16px;position:relative}
+  .echelle::before{content:"";position:absolute;left:31px;top:22px;bottom:30px;width:2px;background:linear-gradient(var(--bord),var(--orange))}
+  .niv{display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 0}
+  .pt{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid var(--bord);display:grid;place-items:center;font:800 12px Raleway,sans-serif;color:var(--doux);position:relative}
+  .niv:last-child .pt{border-color:var(--orange);color:var(--orange-t)}
+  .niv h3{font-size:15.5px;display:flex;gap:8px;align-items:center} .niv h3 span{font:600 12.5px "Open Sans",sans-serif;color:var(--doux)}
+  .niv p{margin:2px 0 0;font-size:14px;color:var(--doux);line-height:1.45}
+  .niv p b{color:var(--texte);font-weight:600}
+  .note{margin:0;padding:12px 18px;border-top:1px solid var(--gris);font-size:13.5px;color:var(--doux);background:var(--fond);border-radius:0 0 var(--r) var(--r)}
+  .legende{font-size:12px;color:var(--doux);text-align:center;margin-top:8px}
+  @media (max-width:1100px){.grille{grid-template-columns:1fr}.chiffres{display:none}}
+  @media (max-width:700px){.page{padding:0 14px 40px}.menu .in a:not(.marque){display:none}.compte{grid-template-columns:40px 1fr auto}.compte .der,.compte .actions{grid-column:2/-1}.bandeau .haut{padding:18px}.onglets{width:100%}.onglets a{flex:1}}
+</style>
+</head>
+<body>
+<nav class="menu"><div class="in">
+  <span class="marque">Idéal Audition <i>•</i></span>
+  <a href="#">Accueil</a><a href="#">À faire<span class="pas">182</span></a><a href="#">Centres</a><a href="#">Sociétés</a><a href="#">Personnes</a><a href="#">Contrats</a>
+  <span class="droite"><a href="#" class="actif">Administration</a><span class="avatar" title="Référent">R</span></span>
+</div></nav>
+
+<main class="page">
+  <!-- 1. Bandeau resserré : titre et chiffres sur une seule bande (≈ 100 px au lieu de 440) -->
+  <header class="bandeau"><div class="haut">
+    <div class="logo">iA</div>
+    <div><div class="sur">Administration · Administrateur</div><h1>Les réglages du référentiel</h1><p>Qui a accès, comment les données évoluent, et ce qui les protège.</p></div>
+    <div class="chiffres">
+      <div class="chiffre"><b>3</b><span>comptes actifs</span><small>dont 3 administrateurs</small></div>
+      <div class="chiffre"><b>Aujourd’hui</b><span>dernier changement</span><small>par Référent</small></div>
+      <div class="chiffre"><b>0</b><span>connexion refusée</span><small>ces dernières 24 h</small></div>
+    </div>
+  </div></header>
+
+  <!-- 2. Onglets segmentés + phrase d'intro sur la même ligne -->
+  <div class="barre">
+    <nav class="onglets" aria-label="Rubriques de l’administration">
+      <a href="#" class="on"><small>Au quotidien</small><span>Accès</span></a>
+      <a href="#"><small>De temps en temps</small><span>Données</span></a>
+      <a href="#"><small>En cas de doute</small><span>Contrôle</span></a>
+    </nav>
+    <p class="intro"><b>Gérer les accès</b>Qui peut se connecter, et pour quoi faire. On ajoute une personne qui arrive, on change son rôle, on désactive un compte au départ.</p>
+  </div>
+
+  <!-- 3. Deux colonnes : les comptes (le travail) à gauche, les rôles (l'aide) à droite -->
+  <div class="grille">
+    <section class="carte">
+      <div class="entete"><div><h2>Les comptes</h2><p>3 actifs · 1 désactivé</p></div><button class="btn plein">J’ajoute un utilisateur</button></div>
+      <div class="filtres" role="group" aria-label="Filtrer par rôle">
+        <button class="pastille on">Tous<em>4</em></button><button class="pastille">Lecteur<em>0</em></button><button class="pastille">Utilisateur<em>1</em></button><button class="pastille">Référent<em>0</em></button><button class="pastille">Administrateur<em>3</em></button>
+      </div>
+      <ul class="comptes">
+        <li class="compte"><span class="ini">D</span><div><div class="nom">Dan <small>· vous</small></div><div class="id">dan@exemple.fr</div></div><span class="der">Connecté aujourd’hui</span><span class="badge b-ko">Administrateur</span><span class="actions"><button class="lien">Mot de passe</button><button class="lien">Rôle ou accès</button></span></li>
+        <li class="compte"><span class="ini">R</span><div><div class="nom">Référent</div><div class="id">referent</div></div><span class="der">Connecté hier</span><span class="badge b-ko">Administrateur</span><span class="actions"><button class="lien">Mot de passe</button><button class="lien">Rôle ou accès</button></span></li>
+        <li class="compte"><span class="ini">M</span><div><div class="nom">Marie Dupont</div><div class="id">marie.dupont</div></div><span class="der">Il y a 4 j</span><span class="badge b-ok">Utilisateur</span><span class="actions"><button class="lien">Mot de passe</button><button class="lien">Rôle ou accès</button></span></li>
+        <li class="compte off"><span class="ini">P</span><div><div class="nom">Paul Martin</div><div class="id">paul.martin</div></div><span class="der">Désactivé</span><span class="badge b-ne">Lecteur</span><span class="actions"><button class="lien">Je réactive</button></span></li>
+      </ul>
+    </section>
+
+    <aside class="carte" aria-labelledby="t-roles">
+      <div class="entete"><div><h2 id="t-roles">Les quatre rôles</h2><p>Chaque niveau fait tout ce que fait le précédent.</p></div></div>
+      <ol class="echelle">
+        <li class="niv"><span class="pt">1</span><div><h3>Lecteur <span>· consulte</span></h3><p>Pour la direction. <b>Voit tout</b>, ne change rien.</p></div></li>
+        <li class="niv"><span class="pt">2</span><div><h3>Utilisateur <span>· fait vivre</span></h3><p><b>Les gestes</b> : centres, équipes, gérants, départs, fiches.</p></div></li>
+        <li class="niv"><span class="pt">3</span><div><h3>Référent <span>· soigne les données</span></h3><p><b>Excel</b> (export, mise à jour), listes de choix, historique.</p></div></li>
+        <li class="niv"><span class="pt">4</span><div><h3>Administrateur <span>· tous les pouvoirs</span></h3><p><b>Comptes</b>, mots de passe, connexions, sauvegarde.</p></div></li>
+      </ol>
+      <p class="note">Dans le doute, choisissez Utilisateur : le rôle se change à tout moment.</p>
+    </aside>
+  </div>
+  <p class="legende">Maquette — données d’exemple. Avant : ≈ 1 100 px de haut avant de voir le premier compte. Après : tout tient dans un écran de 900 px.</p>
+</main>
+</body>
+</html>

@@ -52,3 +52,11 @@ export async function dernieresConnexions(n = 20) {
   ]);
   return { liste, echecs24h: echecs.n };
 }
+
+/** Dernière connexion réussie de chaque compte (id du compte → date). */
+export async function derniereVenue() {
+  const C = S.connexion;
+  const lignes = await getDb().select({ id: C.idUtilisateur, le: sql<Date>`max(${C.le})` }).from(C)
+    .where(and(eq(C.reussie, true), sql`${C.idUtilisateur} is not null`)).groupBy(C.idUtilisateur);
+  return new Map(lignes.map((l) => [l.id as number, new Date(l.le)]));
+}

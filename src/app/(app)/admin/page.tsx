@@ -1,6 +1,5 @@
 import { count } from 'drizzle-orm';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { KpiCard } from '@/components/ui/KpiCard';
+import { PageHeader, Chiffre } from '@/components/ui/PageHeader';
 import { CollapsibleCard } from '@/components/ui/CollapsibleCard';
 import { Onglets } from '@/components/ui/Onglets';
 import { StatusBadge, type Ton } from '@/components/ui/StatusBadge';
@@ -10,7 +9,7 @@ import { peut } from '@/lib/roles';
 import { exigerSession } from '@/lib/serveur/session';
 import { chargerReseau, derniersChangements } from '@/lib/serveur/lecture';
 import { getDb, schema as S } from '@/lib/serveur/db';
-import { dernieresConnexions } from '@/lib/serveur/connexions';
+import { dernieresConnexions, derniereVenue } from '@/lib/serveur/connexions';
 import { dateFr, dateIso } from '@/lib/regles';
 
 export const metadata = { title: 'Administration' };
@@ -30,39 +29,40 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const permis = ONGLETS.filter((x) => admin || !('admin' in x));
   const demande = (await searchParams).onglet;
   const o = permis.find((x) => x.id === demande) ?? permis[0];
-  const [journal, comptes, connexions] = await Promise.all([derniersChangements(15),
-    admin ? getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom) : [], admin ? dernieresConnexions(20) : null]);
+  const [journal, comptes, connexions, venues] = await Promise.all([derniersChangements(15),
+    admin ? getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom) : [], admin ? dernieresConnexions(20) : null,
+    admin && o.id === 'acces' ? derniereVenue() : new Map<number, Date>()]);
   const actifs = comptes.filter((c) => c.actif);
   const dernier = journal[0];
   return (
     <>
-      <PageHeader surTitre={'Administration · ' + (admin ? 'administrateur' : 'référent')} titre="Les réglages du référentiel" phrase={admin ? 'Qui a accès, comment les données évoluent, et ce qui les protège.' : 'Faire évoluer les données et retrouver qui a changé quoi. Les comptes restent gérés par l’administrateur.'} recherche={false}
+      <PageHeader surTitre={'Administration · ' + (admin ? 'administrateur' : 'référent')} titre="Les réglages du référentiel" phrase={admin ? 'Qui a accès, comment les données évoluent, et ce qui les protège.' : 'Faire évoluer les données et retrouver qui a changé quoi. Les comptes restent gérés par l’administrateur.'} recherche={false} compact
         chiffres={<>
-        {admin && <KpiCard label="Comptes actifs" value={actifs.length} hint={'dont ' + actifs.filter((c) => c.role === 'administrateur').length + ' administrateur(s)'} />}
-        <KpiCard label="Dernier changement" value={dernier ? depuis(dernier.le) : '—'} hint={dernier ? 'le ' + dateFr(dateIso(dernier.le)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'Aucun changement pour l’instant'} />
-        {connexions && <KpiCard label="Connexions refusées" value={connexions.echecs24h} hint={connexions.echecs24h ? 'Ces dernières 24 h · voir l’onglet Contrôle' : 'Aucune ces dernières 24 h'} />}
+        {admin && <Chiffre valeur={actifs.length} libelle={actifs.length > 1 ? 'comptes actifs' : 'compte actif'} precision={'dont ' + actifs.filter((c) => c.role === 'administrateur').length + ' administrateur(s)'} />}
+        <Chiffre valeur={dernier ? depuis(dernier.le) : '—'} libelle="dernier changement" precision={dernier ? 'le ' + dateFr(dateIso(dernier.le)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'aucun pour l’instant'} />
+        {connexions && <Chiffre valeur={connexions.echecs24h} libelle={connexions.echecs24h > 1 ? 'connexions refusées' : 'connexion refusée'} precision="ces dernières 24 h" />}
         </>} />
 
-      <Onglets base="/admin" actif={o.id} onglets={permis.map(({ id, libelle, quand }) => ({ id, libelle, quand }))} />
+      <Onglets base="/admin" actif={o.id} compact onglets={permis.map(({ id, libelle, quand }) => ({ id, libelle, quand }))}
+        intro={<><b className="block font-titre text-[17px] text-ia-titre">{o.titre}</b><span className="text-[15px] text-ia-doux">{o.phrase}</span></>} />
 
       <section aria-labelledby="t-onglet" className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1 border-l-4 border-ia-orange pl-4">
-          <span className="text-sm font-bold uppercase tracking-[0.12em] text-ia-orange-texte">{o.quand}</span>
-          <h2 id="t-onglet" className="m-0 text-[26px] font-bold">{o.titre}</h2>
-          <p className="m-0 max-w-[75ch] text-ia-doux">{o.phrase}</p>
+        <div className="flex flex-col gap-0.5 border-l-[3px] border-ia-orange pl-4 lg:sr-only">
+          <h2 id="t-onglet" className="m-0 text-[20px] font-bold">{o.titre}</h2>
+          <p className="m-0 text-[15px] text-ia-doux">{o.phrase}</p>
         </div>
-        {await Contenu({ id: o.id, moi: s.id, admin, comptes, journal, connexions })}
+        {await Contenu({ id: o.id, moi: s.id, admin, comptes, journal, connexions, venues })}
       </section>
     </>
   );
 }
 
-async function Contenu({ id, moi, admin, comptes, journal, connexions }: {
-  id: IdOnglet; moi: number; admin: boolean; comptes: (typeof S.utilisateur.$inferSelect)[];
+async function Contenu({ id, moi, admin, comptes, journal, connexions, venues }: {
+  id: IdOnglet; moi: number; admin: boolean; comptes: (typeof S.utilisateur.$inferSelect)[]; venues: Map<number, Date>;
   journal: Awaited<ReturnType<typeof derniersChangements>>; connexions: Awaited<ReturnType<typeof dernieresConnexions>> | null;
 }) {
   if (id === 'acces') {
-    return <Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === moi }))} />;
+    return <Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === moi, vu: vuLe(venues.get(c.id)) }))} />;
   }
 
   if (id === 'donnees') {
@@ -130,6 +130,9 @@ function Ligne({ titre, detail, badge }: { titre: string; detail: string; badge?
 }
 
 /** « Aujourd’hui », « Hier », « Il y a 3 j » : plus parlant qu’une date dans un chiffre clé. */
+/** « Connecté aujourd’hui », « Connecté hier », « Connecté il y a 4 j » ou « Jamais connecté ». */
+const vuLe = (d?: Date) => !d ? 'Jamais connecté' : depuis(d) === 'Aujourd’hui' ? 'Connecté aujourd’hui' : 'Connecté ' + depuis(d).toLowerCase();
+
 function depuis(d: Date) {
   const j = Math.floor((Date.now() - d.getTime()) / 86400000);
   return j <= 0 ? 'Aujourd’hui' : j === 1 ? 'Hier' : 'Il y a ' + j + ' j';
