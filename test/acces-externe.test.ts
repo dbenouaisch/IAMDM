@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { Pool } from 'pg';
 import * as A from '../src/lib/serveur/acces-externe';
+import { baseDeTest } from './base';
 
 describe('clés d’accès externe', () => {
   it('clé : format, empreinte stable, Bearer', () => {
@@ -22,12 +23,6 @@ describe('clés d’accès externe', () => {
 
 const URL_TEST = process.env.TEST_DATABASE_URL;
 const d = URL_TEST ? describe : describe.skip;
-export async function baseDeTest(pool: Pool) {
-  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
-  const { drizzle } = await import('drizzle-orm/node-postgres');
-  const { migrate } = await import('drizzle-orm/node-postgres/migrator');
-  await migrate(drizzle(pool), { migrationsFolder: './drizzle' });
-}
 const req = (cle?: string | null) => new Request('http://x/api/v1/centres', { headers: cle ? { authorization: 'Bearer ' + cle } : {} });
 
 d('accès externes sur une vraie base', () => {
