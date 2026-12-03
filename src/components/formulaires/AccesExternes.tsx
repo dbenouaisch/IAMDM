@@ -12,7 +12,7 @@ import { StatusBadge } from '../ui/StatusBadge';
 import { CollapsibleCard } from '../ui/CollapsibleCard';
 import * as A from '@/app/actions';
 
-export type AccesVue = { id: number; nom: string; prefixe: string; actif: boolean; vu: string };
+export type AccesVue = { id: number; nom: string; type: string; prefixe: string; actif: boolean; vu: string };
 export type AppelVue = { id: number; quand: string; idAcces: number | null; acces: string | null; porte: string; cible: string; reussi: boolean; statut: number; ip: string | null };
 type Doc = { base: string; routes: { chemin: string; renvoie: string }[]; outils: { nom: string; description: string }[] };
 const CLE = '<votre clé>';
@@ -69,10 +69,10 @@ function Code({ children }: { children: string }) {
   return <code className="block whitespace-pre-wrap break-all rounded-ia bg-ia-fond p-3 font-mono text-[15px] text-ia-titre">{children}</code>;
 }
 /** Les pas-à-pas, un par outil, repliés : on n'ouvre que celui dont on a besoin. */
-function Guides({ base, cle }: { base: string; cle: string }) {
+function Guides({ base, cle, liste }: { base: string; cle: string; liste?: Guide[] }) {
   return (
     <div className="flex flex-col gap-3">
-      {guides(base, cle).map((g) => (
+      {(liste ?? guides(base, cle)).map((g) => (
         <details key={g.titre} className="rounded-ia border border-ia-bord bg-white">
           <summary className="flex min-h-11 cursor-pointer flex-col gap-0.5 p-4"><b className="text-[17px]">{g.titre}</b><span className="text-ia-doux">{g.pour}</span></summary>
           <ol className="m-0 flex list-none flex-col gap-4 border-t border-ia-bord p-4">
@@ -92,6 +92,45 @@ function Guides({ base, cle }: { base: string; cle: string }) {
     </div>
   );
 }
+/** Une partie de l'onglet : un numéro, un titre, une phrase qui dit à quoi elle sert. */
+function Partie({ n, id, titre, phrase, action, children }: { n: number; id: string; titre: string; phrase: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={id + '-t'} className="carte scroll-mt-28 gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 gap-3">
+          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ia-orange font-bold text-white">{n}</span>
+          <div className="flex min-w-0 flex-col gap-1"><h3 id={id + '-t'} className="m-0 text-[19px] font-bold"><span className="sr-only">Partie {n}. </span>{titre}</h3><p className="m-0 text-ia-doux">{phrase}</p></div>
+        </div>
+        {action}
+      </div>
+      <div className="flex flex-col gap-4 border-t border-ia-gris pt-4">{children}</div>
+    </section>
+  );
+}
+
+/** Pas-à-pas OAuth : ChatGPT et l'application Claude (Cowork compris). Seule l'adresse du MCP est à coller. */
+function OauthGuides({ adresse }: { adresse: string }) {
+  const autoriser: Etape = { ou: 'Sur la page du référentiel qui s’ouvre', quoi: 'Connectez-vous avec votre compte administrateur si on vous le demande, vérifiez le nom de l’outil, puis cliquez sur « J’autorise ». Vous revenez dans l’outil.' };
+  const liste: Guide[] = [
+    { titre: 'Brancher l’application Claude (et Cowork)', pour: 'Claude sur ordinateur ou sur claude.ai. Le connecteur sert ensuite aussi dans Cowork.', etapes: [
+      { ou: 'Dans l’application Claude', quoi: 'Cliquez sur votre nom en bas à gauche, puis sur « Paramètres », puis sur « Connecteurs ».' },
+      { ou: 'Dans « Connecteurs »', quoi: 'Cliquez sur « Ajouter un connecteur personnalisé ».' },
+      { ou: 'Dans la fenêtre qui s’ouvre', quoi: 'Nom : « Référentiel Idéal Audition ». Adresse : collez celle-ci. Laissez vides les options avancées, puis cliquez sur « Ajouter ».', code: adresse },
+      { ou: 'Dans la liste des connecteurs', quoi: 'Cliquez sur « Connecter » à côté du référentiel.' },
+      autoriser,
+      { ou: 'Dans une conversation Claude ou Cowork', quoi: 'Activez le référentiel dans le menu des outils (bouton « + » ou icône des connecteurs), puis demandez par exemple : « Qui est le gérant du centre de Chelles ? ».' },
+    ], ensuite: 'Compte d’équipe ou d’entreprise : seul le propriétaire de l’organisation peut ajouter un connecteur personnalisé. Les noms des menus peuvent changer légèrement selon la version de Claude.' },
+    { titre: 'Brancher ChatGPT', pour: 'ChatGPT sur ordinateur ou sur chatgpt.com.', etapes: [
+      { ou: 'Dans ChatGPT', quoi: 'Cliquez sur votre nom en bas à gauche, puis sur « Paramètres », puis sur « Applications et connecteurs ».' },
+      { ou: 'Dans « Paramètres avancés »', quoi: 'Activez le « Mode développeur » : il permet d’ajouter un connecteur personnalisé.' },
+      { ou: 'De retour dans « Applications et connecteurs »', quoi: 'Cliquez sur « Créer ». Nom : « Référentiel Idéal Audition ». Adresse du serveur MCP : collez celle-ci. Authentification : « OAuth ». Cochez que vous faites confiance à cette application, puis cliquez sur « Créer ».', code: adresse },
+      autoriser,
+      { ou: 'Dans une conversation ChatGPT', quoi: 'Cliquez sur « + », choisissez le référentiel, puis posez votre question.' },
+    ], ensuite: 'Selon l’abonnement, le mode développeur est réservé à certaines offres ou à l’administrateur de l’espace de travail. Les noms des menus peuvent changer selon la version de ChatGPT.' },
+  ];
+  return <Guides base="" cle="" liste={liste} />;
+}
+
 function EnteteBloc({ titre, phrase }: { titre: string; phrase: string }) {
   return <div className="flex flex-col gap-1"><h3 className="m-0 text-[19px] font-bold">{titre}</h3><p className="m-0 text-ia-doux">{phrase}</p></div>;
 }
@@ -150,6 +189,7 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
       className={'min-h-11 rounded-full border px-4 text-[15px] font-semibold ' + (filtre === id ? 'border-ia-marine bg-ia-marine text-white' : 'border-ia-bord bg-white text-ia-titre')}>{libelle}</button>
   );
 
+  const enLigne = /^https:\/\//.test(doc.base) && !/^https:\/\/(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(doc.base);
   return (
     <>
       {message && <p role="status" className="m-0 rounded-ia border border-statut-ok-texte/30 bg-statut-ok-fond p-4 font-semibold text-statut-ok-texte">{message}</p>}
@@ -189,78 +229,73 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
         );
       })}
 
-      <div className="carte gap-4">
-        <EnteteBloc titre="Les outils branchés" phrase="Un accès par outil. Chaque accès lit tout le référentiel, sans jamais pouvoir le modifier. Un accès coupé est refusé tout de suite. Pour rebrancher un outil plus tard, ou si la clé est perdue : « Je renouvelle la clé »." />
-        <div className="border-t border-ia-gris pt-4">
-          {acces.length === 0 ? <p className="m-0">Aucun outil n’est branché pour l’instant.</p> : (
-            <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
-              {acces.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-                  <span className="flex min-w-0 flex-col"><span className="font-semibold">{a.nom}</span><span className="text-sm text-ia-doux">Clé <span className="font-mono">{a.prefixe}…</span> · {a.vu}</span></span>
-                  <span className="flex flex-wrap items-center gap-3">
-                    <StatusBadge ton={a.actif ? 'ok' : 'ko'}>{a.actif ? 'Actif' : 'Coupé'}</StatusBadge>
-                    <button type="button" className="btn-secondaire" disabled={enCours} onClick={() => { setMessage(null); setARenouveler(a); }}>Je renouvelle la clé</button>
-                    <button type="button" className="btn-secondaire" disabled={enCours} onClick={() => basculer(a)}>{a.actif ? 'Je coupe cet accès' : 'Je réactive cet accès'}</button>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+      <section aria-labelledby="t-deux-facons" className="flex flex-col gap-3">
+        <h3 id="t-deux-facons" className="m-0 text-[19px] font-bold">Deux façons de brancher un outil</h3>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <a href="#p-cle" className="carte gap-2 no-underline hover:border-ia-marine">
+            <StatusBadge>Avec une clé</StatusBadge>
+            <b className="text-[17px] text-ia-titre">Claude Code, Echo, Excel, un logiciel</b>
+            <span className="text-ia-doux">Vous créez une clé ici, puis vous la collez dans l’outil. Marche aussi sur le réseau du bureau.</span>
+            <span className="font-semibold text-ia-marine">Voir la partie 2 →</span>
+          </a>
+          <a href="#p-oauth" className="carte gap-2 no-underline hover:border-ia-marine">
+            <StatusBadge>Par connexion (OAuth)</StatusBadge>
+            <b className="text-[17px] text-ia-titre">ChatGPT, Claude (application, Cowork)</b>
+            <span className="text-ia-doux">Vous donnez l’adresse à l’outil, puis vous cliquez « J’autorise » sur une page du référentiel. Aucune clé à copier.</span>
+            <span className="font-semibold text-ia-marine">Voir la partie 3 →</span>
+          </a>
         </div>
-        {ajout ? (
+      </section>
+
+      <Partie n={1} id="p-outils" titre="Les outils branchés" phrase="Chaque outil a son propre accès. Il lit tout le référentiel, sans jamais pouvoir le modifier. Couper un accès le bloque tout de suite."
+        action={<button type="button" className="btn-principal" onClick={() => { setAjout(true); setMessage(null); }}>Je crée une clé</button>}>
+        {acces.length === 0 ? <p className="m-0">Aucun outil n’est branché pour l’instant. Commencez par choisir votre outil dans la partie 2 ou 3.</p> : (
+          <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
+            {acces.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="font-semibold">{a.nom}</span>
+                  <span className="text-sm text-ia-doux">{a.type === 'oauth' ? 'Branché par connexion (OAuth)' : <>Branché avec une clé <span className="font-mono">{a.prefixe}…</span></>} · {a.vu}</span>
+                </span>
+                <span className="flex flex-wrap items-center gap-3">
+                  <StatusBadge ton={a.actif ? 'ok' : 'ko'}>{a.actif ? 'Actif' : 'Coupé'}</StatusBadge>
+                  {a.type !== 'oauth' && <button type="button" className="btn-secondaire" disabled={enCours} onClick={() => { setMessage(null); setARenouveler(a); }}>Je renouvelle la clé</button>}
+                  <button type="button" className="btn-secondaire" disabled={enCours} onClick={() => basculer(a)}>{a.actif ? 'Je coupe cet accès' : 'Je réactive cet accès'}</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {ajout && (
           <form className="deplie flex flex-col gap-4 rounded-ia border border-ia-marine/30 bg-ia-fond p-5" onSubmit={(e) => { e.preventDefault(); creer(); }} noValidate>
             <label className="champ" htmlFor="f-acces-nom">
               <span data-libelle>Nom de l’outil<span aria-hidden="true" className="text-ia-orange-texte"> *</span></span>
-              <small>Par exemple « Echo », « Claude » ou « Tableau de bord Excel ». Il sert à le reconnaître dans l’historique.</small>
+              <small>Par exemple « Echo », « Claude Code de Dan » ou « Tableau de bord Excel ». Il sert à le reconnaître dans la liste et dans l’historique.</small>
               <input id="f-acces-nom" className="saisie" value={nom} onChange={(e) => setNom(e.target.value)} maxLength={60} autoFocus />
             </label>
             <div className="flex flex-wrap items-center gap-4">
-              <button type="submit" className="btn-principal" disabled={enCours}>{enCours ? 'Un instant…' : 'Je crée cet accès'}</button>
+              <button type="submit" className="btn-principal" disabled={enCours}>{enCours ? 'Un instant…' : 'Je crée cette clé'}</button>
               <button type="button" className="btn-lien" onClick={() => { setAjout(false); setNom(''); }}>J’annule</button>
             </div>
           </form>
-        ) : <button type="button" className="btn-principal self-start" onClick={() => { setAjout(true); setMessage(null); }}>Je crée un accès</button>}
-      </div>
+        )}
+      </Partie>
 
-      <ul className="m-0 flex list-none flex-col gap-4 p-0">
-        <CollapsibleCard entete={<EnteteBloc titre="Comment se brancher" phrase="Les adresses, la clé et des exemples à copier, pour un logiciel (API) ou un assistant IA (MCP)." />} detail={
-          <div className="flex flex-col gap-5 pt-2">
-            <dl className="m-0 grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {[['Adresse pour un logiciel (API)', doc.base + '/api/v1'], ['Adresse pour un assistant IA (MCP)', doc.base + '/api/mcp']].map(([l, v]) => (
-                <div key={l} className="flex flex-col gap-1 rounded-ia bg-ia-fond p-4">
-                  <dt className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-ia-doux">{l}<Copier texte={v} /></dt>
-                  <dd className="m-0 break-all font-mono text-[16px] font-semibold text-ia-titre">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="m-0">L’outil envoie sa clé à chaque appel, dans l’en-tête <span className="break-all font-mono">Authorization: Bearer {CLE}</span>. La clé est donnée une seule fois, à la création de l’accès.</p>
-            <div className="flex flex-col gap-3"><div className="flex flex-col gap-1"><b>Pas-à-pas, outil par outil</b><span className="text-ia-doux">La clé n’est plus affichée ici : là où vous lisez « {CLE} », mettez la clé copiée à la création. Clé perdue : « Je renouvelle la clé » sur l’accès, plus haut, rouvre ces pas-à-pas avec une clé neuve déjà dedans.</span></div><Guides base={doc.base} cle={CLE} /></div>
-            <div className="flex flex-col gap-2">
-              <b>Ce qu’un logiciel peut lire (API)</b>
-              <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
-                {doc.routes.map((r) => <li key={r.chemin} className="flex flex-col gap-0.5 py-2.5"><span className="break-all font-mono font-semibold">{r.chemin}</span><span className="text-ia-doux">{r.renvoie}</span></li>)}
-              </ul>
-            </div>
-            <div className="flex flex-col gap-2">
-              <b>Ce qu’un assistant IA peut demander (MCP)</b>
-              <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
-                {doc.outils.map((o) => <li key={o.nom} className="flex flex-col gap-0.5 py-2.5"><span className="break-all font-mono font-semibold">{o.nom}</span><span className="text-ia-doux">{o.description}</span></li>)}
-              </ul>
-            </div>
-            
-            <div className="flex flex-col gap-2">
-              <b>Les réponses</b>
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                <li><span className="font-mono font-semibold">200</span> · la lecture a réussi.</li>
-                <li><span className="font-mono font-semibold">401</span> · clé absente, fausse, ou accès coupé.</li>
-                <li><span className="font-mono font-semibold">404</span> · ce centre, cette société ou cette personne n’existe pas.</li>
-              </ul>
-            </div>
-          </div>} />
-      </ul>
+      <Partie n={2} id="p-cle" titre="Brancher un outil avec une clé" phrase="Pour Claude Code, Echo, Excel ou un logiciel. Créez d’abord une clé (partie 1), puis suivez le pas-à-pas de votre outil.">
+        <p className="m-0 rounded-ia bg-ia-fond p-4">La clé n’est montrée qu’une fois, juste après sa création, avec ces mêmes pas-à-pas déjà remplis. Ici, remplacez « {CLE} » par votre clé. Clé perdue : « Je renouvelle la clé » dans la partie 1.</p>
+        <Guides base={doc.base} cle={CLE} />
+      </Partie>
 
-      <div className="carte gap-4">
-        <EnteteBloc titre="Historique des appels" phrase="Les 50 derniers appels, réussis ou refusés. Un appel refusé avec une clé inconnue peut signaler une tentative d’accès." />
+      <Partie n={3} id="p-oauth" titre="Brancher ChatGPT ou Claude (connexion OAuth)" phrase="Pour les assistants qui travaillent depuis internet : ChatGPT, l’application Claude et Cowork. Rien à copier sauf une adresse.">
+        {enLigne ? (
+          <p className="m-0 rounded-ia border border-statut-ok-texte/30 bg-statut-ok-fond p-4"><b>Prêt.</b> Le référentiel est publié à l’adresse <span className="break-all font-mono">{doc.base}</span>. Les assistants pourront le joindre si cette adresse est ouverte sur internet.</p>
+        ) : (
+          <p className="m-0 rounded-ia border border-statut-alerte-texte/30 bg-statut-alerte-fond p-4"><b>Pas encore possible depuis cette adresse.</b> Vous êtes sur <span className="break-all font-mono">{doc.base}</span>, une adresse du réseau du bureau : ChatGPT et Claude travaillent depuis internet et ne peuvent pas la joindre. Il faut d’abord publier le référentiel sous un nom de domaine (tunnel ou serveur OVH). Les pas-à-pas ci-dessous serviront à ce moment-là.</p>
+        )}
+        <OauthGuides adresse={doc.base + '/api/mcp'} />
+      </Partie>
+
+      <Partie n={4} id="p-historique" titre="Surveiller : qui a lu quoi" phrase="Chaque lecture faite par un outil est notée ici, réussie ou refusée. Un refus avec une « clé inconnue » peut signaler quelqu’un qui essaie d’entrer.">
         <div className="flex flex-wrap gap-2 border-t border-ia-gris pt-4" role="group" aria-label="Filtrer par outil">
           {pastille('tous', 'Tous')}
           {acces.map((a) => pastille(a.id, a.nom))}
@@ -286,7 +321,39 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
           </label>
           <button type="submit" className="btn-secondaire" disabled={enCours}>Je vide l’ancien historique</button>
         </form>
-      </div>
+      </Partie>
+
+      <ul className="m-0 flex list-none flex-col gap-4 p-0">
+        <CollapsibleCard entete={<EnteteBloc titre="Fiche technique" phrase="Pour la personne qui programme un outil : les adresses, ce que chacune rend, les codes de réponse." />} detail={
+          <div className="flex flex-col gap-5 pt-2">
+            <dl className="m-0 grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {[['Adresse pour un logiciel (API)', doc.base + '/api/v1'], ['Adresse pour un assistant IA (MCP)', doc.base + '/api/mcp']].map(([l, v]) => (
+                <div key={l} className="flex flex-col gap-1 rounded-ia bg-ia-fond p-4">
+                  <dt className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm text-ia-doux">{l}<Copier texte={v} /></dt>
+                  <dd className="m-0 break-all font-mono text-[16px] font-semibold text-ia-titre">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="m-0">Avec une clé : en-tête <span className="break-all font-mono">Authorization: Bearer {CLE}</span>. Par OAuth : découverte à <span className="break-all font-mono">{doc.base}/.well-known/oauth-authorization-server</span>, enregistrement automatique, code + PKCE S256.</p>
+            <div className="flex flex-col gap-2">
+              <b>Ce qu’un logiciel peut lire (API)</b>
+              <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
+                {doc.routes.map((r) => <li key={r.chemin} className="flex flex-col gap-0.5 py-2.5"><span className="break-all font-mono font-semibold">{r.chemin}</span><span className="text-ia-doux">{r.renvoie}</span></li>)}
+              </ul>
+            </div>
+            <div className="flex flex-col gap-2">
+              <b>Ce qu’un assistant IA peut demander (MCP)</b>
+              <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
+                {doc.outils.map((o) => <li key={o.nom} className="flex flex-col gap-0.5 py-2.5"><span className="break-all font-mono font-semibold">{o.nom}</span><span className="text-ia-doux">{o.description}</span></li>)}
+              </ul>
+            </div>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              <li><span className="font-mono font-semibold">200</span> · la lecture a réussi.</li>
+              <li><span className="font-mono font-semibold">401</span> · clé ou jeton absent, faux, ou accès coupé.</li>
+              <li><span className="font-mono font-semibold">404</span> · ce centre, cette société ou cette personne n’existe pas.</li>
+            </ul>
+          </div>} />
+      </ul>
 
       {aRenouveler && <Question titre={'Renouveler la clé de « ' + aRenouveler.nom + ' » ?'} oui="Je renouvelle la clé" onOui={renouveler} onNon={() => setARenouveler(null)}
         texte={'Une nouvelle clé va s’afficher, avec les pas-à-pas déjà remplis. L’ancienne clé (' + aRenouveler.prefixe + '…) cessera de fonctionner tout de suite : l’outil qui l’utilise devra être rebranché avec la nouvelle.' + (aRenouveler.actif ? '' : ' Cet accès est coupé : la nouvelle clé ne marchera qu’après « Je réactive cet accès ».')} />}

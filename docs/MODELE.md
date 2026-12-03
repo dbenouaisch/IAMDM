@@ -39,3 +39,8 @@ Traçabilité sur toutes les tables : `cree_le`, `modifie_le` (mis à jour par d
 
 ## Ouverture vers le module qualité
 Points de connexion : `boutique.id` (centre audité), `societe.id` (titulaire de certificat), `personne.id` (auditeur, responsable d'action), `affectation` datée (qui était en poste le jour de l'audit), `referentiel_code` (nouveaux domaines), `kpi_boutique`.
+
+## Connexion OAuth (accès externes)
+- `client_oauth` : outil enregistré automatiquement (identifiant, nom déclaré, adresses de retour, empreinte du secret éventuel).
+- `code_oauth` : code d'autorisation (empreinte), 5 minutes, usage unique, défi PKCE.
+- `jeton_oauth` : jetons d'accès (1 h) et de renouvellement (30 jours, usage unique), par empreinte, rattachés à une ligne `acces_externe` de type `oauth`.
