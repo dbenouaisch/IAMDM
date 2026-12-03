@@ -151,4 +151,12 @@ d('gestes sur une vraie base', () => {
     expect(echecs24h).toBe(K.FREIN.parCompte + 1 + K.FREIN.parAdresse);
     expect(Object.keys(liste[0])).not.toContain('motDePasse');
   });
+
+  it('interdit de supprimer un accès externe, autorise la purge des appels', async () => {
+    const [a] = await q(`INSERT INTO acces_externe (nom, empreinte, prefixe) VALUES ('Essai', repeat('a', 64), 'mdm_abcd') RETURNING id`);
+    await q(`INSERT INTO appel_externe (id_acces, porte, cible, reussi, statut) VALUES ($1, 'api', '/centres', true, 200)`, [a.id]);
+    await expect(q('DELETE FROM acces_externe WHERE id=$1', [a.id])).rejects.toThrow();
+    await q('DELETE FROM appel_externe');
+    expect((await q('SELECT 1 FROM appel_externe')).length).toBe(0);
+  });
 });

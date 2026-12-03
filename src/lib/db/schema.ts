@@ -227,6 +227,30 @@ export const connexion = pgTable('connexion', {
   le: timestamp('le', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('connexion_identifiant_ix').on(t.identifiant, t.le), index('connexion_ip_ix').on(t.ip, t.le), index('connexion_le_ix').on(t.le)]);
 
+/** Accès externes en lecture (API et MCP) : une clé par outil branché. On ne garde que l'empreinte de la clé, jamais la clé. Jamais supprimé : coupé. */
+export const accesExterne = pgTable('acces_externe', {
+  id: serial('id').primaryKey(),
+  nom: text('nom').notNull(),
+  empreinte: varchar('empreinte', { length: 64 }).notNull(),
+  /** Début de la clé, pour la reconnaître à l'écran. */
+  prefixe: varchar('prefixe', { length: 12 }).notNull(),
+  actif: boolean('actif').notNull().default(true),
+  derniereUtilisation: timestamp('derniere_utilisation', { withTimezone: true }),
+  ...trace,
+}, (t) => [uniqueIndex('acces_externe_nom_uk').on(t.nom), uniqueIndex('acces_externe_empreinte_uk').on(t.empreinte)]);
+
+/** Historique des appels externes (réussis ou refusés). Jamais la clé. Se purge depuis l'Administration (seule table qui s'efface, avec l'accord de l'administrateur). */
+export const appelExterne = pgTable('appel_externe', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  idAcces: integer('id_acces').references(() => accesExterne.id),
+  porte: varchar('porte', { length: 8 }).notNull(),
+  cible: text('cible').notNull(),
+  reussi: boolean('reussi').notNull(),
+  statut: integer('statut').notNull(),
+  ip: varchar('ip', { length: 64 }),
+  le: timestamp('le', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('appel_externe_le_ix').on(t.le), index('appel_externe_acces_ix').on(t.idAcces, t.le)]);
+
 export type Societe = typeof societe.$inferSelect;
 export type Boutique = typeof boutique.$inferSelect;
 export type Personne = typeof personne.$inferSelect;

@@ -3,7 +3,7 @@
  * Sert à la fois à l'écran d'Administration et à l'onglet « Lisez-moi » du fichier Excel.
  * Jamais d'empreinte de mot de passe à l'export (colonne retirée).
  */
-export type CleTable = 'boutique' | 'societe' | 'personne' | 'affectation' | 'contrat' | 'referentielCode' | 'kpiBoutique' | 'journal' | 'utilisateur' | 'connexion';
+export type CleTable = 'boutique' | 'societe' | 'personne' | 'affectation' | 'contrat' | 'referentielCode' | 'kpiBoutique' | 'journal' | 'utilisateur' | 'connexion' | 'accesExterne' | 'appelExterne';
 export type Groupe = 'reseau' | 'reglages' | 'tracabilite';
 export type TableExport = { cle: CleTable; groupe: Groupe; onglet: string; libelle: string; role: string; retirer?: string[]; /** Données d'accès : réservées à l'administrateur. */ admin?: true };
 
@@ -25,6 +25,8 @@ export const TABLES_EXPORT: TableExport[] = [
   { cle: 'journal', groupe: 'tracabilite', onglet: 'Historique', libelle: 'Historique', role: 'Chaque modification : qui, quand, quel geste, la valeur avant et après.' },
   { cle: 'utilisateur', groupe: 'tracabilite', onglet: 'Comptes', libelle: 'Comptes', role: 'Les personnes qui peuvent se connecter et leur rôle. Le mot de passe n’est jamais exporté.', retirer: ['motDePasseHash'], admin: true },
   { cle: 'connexion', groupe: 'tracabilite', onglet: 'Connexions', libelle: 'Connexions', role: 'Chaque tentative de connexion : qui, quand, d’où, réussie ou non.', admin: true },
+  { cle: 'accesExterne', groupe: 'tracabilite', onglet: 'Accès externes', libelle: 'Accès externes', role: 'Les outils autorisés à lire le référentiel (API, MCP). La clé n’est jamais exportée.', retirer: ['empreinte'], admin: true },
+  { cle: 'appelExterne', groupe: 'tracabilite', onglet: 'Appels externes', libelle: 'Appels externes', role: 'Chaque lecture faite par un outil externe : lequel, quand, quoi, réussie ou refusée.', admin: true },
 ];
 
 /** Les tables qu'un rôle peut exporter. */
