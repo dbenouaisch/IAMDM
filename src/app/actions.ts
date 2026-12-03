@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import * as G from '@/lib/serveur/gestes';
 import * as C from '@/lib/serveur/comptes';
 import * as X from '@/lib/serveur/acces-externe';
+import * as O from '@/lib/serveur/oauth';
 import { attenteAvantEssai, noterConnexion } from '@/lib/serveur/connexions';
 import { messageErreur, refusDe, Refus } from '@/lib/serveur/erreurs';
 import { exigerSession, auteurDe, ouvrirSession } from '@/lib/serveur/session';
@@ -50,6 +51,7 @@ let leurre: Promise<string> | null = null;
  * Connexion. Chaque essai est noté (jamais le mot de passe). Après 5 échecs sur un compte ou 20 depuis une même adresse
  * en 15 minutes, on fait attendre. Le message d'échec reste le même quoi qu'il arrive (compte inconnu, désactivé, mauvais mot de passe).
  */
+const suiteValide = (s: string) => s.startsWith('/oauth/autoriser?') && !s.includes('//');
 export async function seConnecter(_: unknown, fd: FormData): Promise<Resultat> {
   const identifiant = String(fd.get('identifiant') ?? '').trim().toLowerCase().slice(0, 120);
   const mdp = String(fd.get('motDePasse') ?? '');
@@ -71,7 +73,9 @@ export async function seConnecter(_: unknown, fd: FormData): Promise<Resultat> {
   }
   await noterConnexion({ identifiant, idUtilisateur: u.id, reussie: true, ip, navigateur });
   await ouvrirSession({ id: u.id, identifiant: u.identifiant, nom: u.nom, role: u.role }, u.versionSession);
-  return { ok: true, message: 'Bienvenue.', redirection: '/' };
+  // Retour vers la page d'autorisation d'un outil, si la connexion a été demandée par elle (seule adresse de retour acceptée).
+  const suite = String(fd.get('suite') ?? '');
+  return { ok: true, message: 'Bienvenue.', redirection: suiteValide(suite) ? suite : '/' };
 }
 
 // ---------- Les 5 gestes ----------
@@ -254,4 +258,18 @@ export async function purgerAppelsExternes(_: unknown, fd: FormData): Promise<Re
     const n = await X.purgerAppels(auteurDe(s), Number(String(fd.get('jours') ?? '').trim() || NaN));
     return { message: n === 0 ? 'Aucun appel à effacer.' : n === 1 ? 'Un appel est effacé de l’historique.' : n + ' appels sont effacés de l’historique.' };
   }, ['/admin']);
+}
+
+// ---------- Autorisation d'un outil par OAuth (ChatGPT, Claude › Connecteurs, Cowork) ----------
+/** L'administrateur répond à la demande d'un outil. La demande est relue et revérifiée côté serveur ; on rend l'adresse où renvoyer le navigateur. */
+export async function repondreOutil(parametres: string, accord: boolean): Promise<{ ok: true; adresse: string } | { ok: false; refus: string }> {
+  const s = await exigerSession('administrateur');
+  try {
+    const d = await O.lireDemande(new URLSearchParams(parametres));
+    if (!d.ok) return d.retour ? { ok: true, adresse: d.retour } : { ok: false, refus: d.message };
+    const base = O.baseDe(await headers());
+    const adresse = accord ? await O.autoriser(s, d.demande, base) : O.refuser(d.demande, base);
+    revalidatePath('/admin', 'layout');
+    return { ok: true, adresse };
+  } catch (e) { return { ok: false, refus: messageErreur(e) }; }
 }

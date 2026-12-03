@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { chargerReseau } from './lecture';
 import * as L from './lecture-externe';
 import { verifierCle, noterAppel, ipDe } from './acces-externe';
+import { baseDe } from './oauth';
 
 const code = z.number().int().min(1).max(999_999_999);
 const texte = z.string().trim().min(1).max(100).optional();
@@ -59,7 +60,12 @@ export async function repondreMcp(req: Request): Promise<Response> {
   let corps: unknown = null;
   try { corps = JSON.parse(brut); } catch { /* laissé au transport : il répond l'erreur de format du protocole */ }
   const note = (statut: number) => noterAppel({ idAcces: acces?.id ?? null, porte: 'mcp', cible: cibleDe(corps), statut, ip: ipDe(req.headers) });
-  if (!acces) { await note(401); return Response.json({ erreur: 'Clé absente ou refusée.' }, { status: 401, headers: { 'WWW-Authenticate': 'Bearer', 'Cache-Control': 'no-store' } }); }
+  if (!acces) {
+    await note(401);
+    // Indique aux assistants (ChatGPT, Claude › Connecteurs) où trouver la connexion OAuth.
+    const meta = baseDe(req.headers) + '/.well-known/oauth-protected-resource';
+    return Response.json({ erreur: 'Clé absente ou refusée.' }, { status: 401, headers: { 'WWW-Authenticate': 'Bearer resource_metadata="' + meta + '"', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'WWW-Authenticate' } });
+  }
   try {
     const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     const s = serveur();
