@@ -236,6 +236,10 @@ export const accesExterne = pgTable('acces_externe', {
   prefixe: varchar('prefixe', { length: 12 }).notNull(),
   actif: boolean('actif').notNull().default(true),
   derniereUtilisation: timestamp('derniere_utilisation', { withTimezone: true }),
+  /** `cle` : clé créée dans l'Administration ; `oauth` : outil autorisé par un administrateur (ChatGPT, Claude…), jetons dans `jeton_oauth`. */
+  type: varchar('type', { length: 8 }).notNull().default('cle'),
+  clientId: varchar('client_id', { length: 64 }),
+  idUtilisateur: integer('id_utilisateur').references(() => utilisateur.id),
   ...trace,
 }, (t) => [uniqueIndex('acces_externe_nom_uk').on(t.nom), uniqueIndex('acces_externe_empreinte_uk').on(t.empreinte)]);
 
@@ -250,6 +254,41 @@ export const appelExterne = pgTable('appel_externe', {
   ip: varchar('ip', { length: 64 }),
   le: timestamp('le', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('appel_externe_le_ix').on(t.le), index('appel_externe_acces_ix').on(t.idAcces, t.le)]);
+
+/** Outils enregistrés auprès du serveur OAuth (enregistrement automatique). Le secret, s'il y en a un, n'est gardé qu'en empreinte. */
+export const clientOauth = pgTable('client_oauth', {
+  id: serial('id').primaryKey(),
+  clientId: varchar('client_id', { length: 64 }).notNull(),
+  nom: text('nom').notNull(),
+  adressesRetour: jsonb('adresses_retour').$type<string[]>().notNull(),
+  methode: varchar('methode', { length: 24 }).notNull(),
+  secretEmpreinte: varchar('secret_empreinte', { length: 64 }),
+  creeLe: timestamp('cree_le', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('client_oauth_client_uk').on(t.clientId), index('client_oauth_le_ix').on(t.creeLe)]);
+
+/** Codes d'autorisation : 5 minutes, usage unique, liés au défi PKCE. */
+export const codeOauth = pgTable('code_oauth', {
+  empreinte: varchar('empreinte', { length: 64 }).primaryKey(),
+  clientId: varchar('client_id', { length: 64 }).notNull(),
+  idAcces: integer('id_acces').notNull().references(() => accesExterne.id),
+  adresseRetour: text('adresse_retour').notNull(),
+  defi: varchar('defi', { length: 128 }).notNull(),
+  ressource: text('ressource'),
+  expireLe: timestamp('expire_le', { withTimezone: true }).notNull(),
+  utilise: boolean('utilise').notNull().default(false),
+});
+
+/** Jetons remis aux outils : accès (1 h) et renouvellement (30 jours, à usage unique). */
+export const jetonOauth = pgTable('jeton_oauth', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  empreinte: varchar('empreinte', { length: 64 }).notNull(),
+  type: varchar('type', { length: 16 }).notNull(),
+  idAcces: integer('id_acces').notNull().references(() => accesExterne.id),
+  clientId: varchar('client_id', { length: 64 }).notNull(),
+  expireLe: timestamp('expire_le', { withTimezone: true }).notNull(),
+  revoque: boolean('revoque').notNull().default(false),
+  creeLe: timestamp('cree_le', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('jeton_oauth_empreinte_uk').on(t.empreinte), index('jeton_oauth_acces_ix').on(t.idAcces)]);
 
 export type Societe = typeof societe.$inferSelect;
 export type Boutique = typeof boutique.$inferSelect;

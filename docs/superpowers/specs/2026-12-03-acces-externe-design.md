@@ -37,3 +37,22 @@ D'autres outils doivent lire le référentiel sans ressaisie : Echo et Claude (p
 
 ## Laissé au constructeur
 Noms exacts des champs JSON, pagination (inutile à ~100 centres), libellés de l'écran dans le ton du projet.
+
+---
+
+## Ajout du 3 décembre 2026 : connexion OAuth pour les assistants cloud (ChatGPT, Claude › Connecteurs, Cowork)
+
+**Pourquoi** : ces outils appellent le MCP depuis leurs serveurs et ne savent pas coller une clé fixe ; ils attendent OAuth. Même code sur le Docker-PC et le VPS OVH.
+
+**Décisions**
+- OAuth 2.1, tel que le demande la spécification MCP : découverte (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`), enregistrement automatique du client (RFC 7591, sans identifiant à copier), code d'autorisation + PKCE S256 obligatoire, jetons d'accès 1 h, jetons de renouvellement 30 jours à usage unique (rotation).
+- Adresse publique déduite de la requête (en-têtes `x-forwarded-proto` / `x-forwarded-host` posés par Caddy ou le tunnel) : aucun réglage, rien à changer au passage sur le VPS.
+- Seul un **administrateur** peut autoriser (comme pour créer une clé). Page « « ChatGPT » demande à lire le référentiel » : J'autorise / Je refuse ; le nom donné par l'outil est affiché comme une déclaration, avec l'adresse de retour réelle.
+- Une autorisation = une ligne `acces_externe` (type `oauth`, nom « ChatGPT · Dan »), visible dans l'onglet Accès externes avec son historique ; « Je coupe cet accès » refuse aussitôt tous ses jetons. Pas de « Je renouvelle la clé » pour ce type (l'outil renouvelle seul). Ré-autoriser le même outil par le même administrateur réutilise et réactive la ligne.
+- Données lues : **tout**, comme les clés (décision du 3 décembre 2026, non remise en cause). Restriction possible plus tard par type d'accès.
+- Jamais de secret en clair en base : codes, jetons et secrets clients stockés par empreinte SHA-256.
+- Adresses de retour : https, ou `http://localhost` / `127.0.0.1` ; comparaison exacte avec celles enregistrées.
+- Frein : 30 enregistrements de client par heure au plus, toutes adresses confondues (l'adresse d'enregistrement est publique).
+- Retour après connexion : si la page d'autorisation demande de se connecter, la connexion ramène sur cette page (seules les adresses `/oauth/…` sont acceptées comme retour).
+
+**Tables** : `client_oauth` (client enregistré), `code_oauth` (code 5 min, usage unique), `jeton_oauth` (accès / renouvellement), colonnes `type` et `client_id` sur `acces_externe`.

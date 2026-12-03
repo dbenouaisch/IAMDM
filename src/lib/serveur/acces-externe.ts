@@ -9,6 +9,7 @@ import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import { getDb, schema as S } from './db';
 import { Refus } from './erreurs';
 import { journaliser } from './gestes';
+import { accesDuJeton } from './oauth';
 
 type Auteur = string;
 export const PURGE_DEFAUT = 60, PURGE_MAX = 3650;
@@ -62,6 +63,7 @@ export async function renouvelerCle(auteur: Auteur, id: number) {
   return getDb().transaction(async (tx) => {
     const [a] = await tx.select().from(S.accesExterne).where(eq(S.accesExterne.id, id)).for('update');
     if (!a) throw new Refus('Cet accès est introuvable. Rechargez la page.');
+    if (a.type === 'oauth') throw new Refus('Cet outil a été autorisé par connexion (OAuth) : il n’a pas de clé. Pour le rebrancher, recommencez le branchement depuis l’outil.');
     const [b] = await tx.update(S.accesExterne).set({ empreinte: empreinteDe(cle), prefixe: cle.slice(0, 8), modifiePar: auteur }).where(eq(S.accesExterne.id, id)).returning();
     await journaliser(tx, auteur, 'acces_externe', a.nom, 'modification', 'renouveler_cle', trace(a), trace(b));
     return { id: b.id, nom: b.nom, cle, actif: b.actif };
@@ -73,7 +75,13 @@ export async function verifierCle(req: Request): Promise<{ id: number; nom: stri
   const cle = lireBearer(req.headers.get('authorization'));
   if (!cle) return null;
   const db = getDb(), T = S.accesExterne;
-  const [a] = await db.select({ id: T.id, nom: T.nom, actif: T.actif, vu: T.derniereUtilisation }).from(T).where(eq(T.empreinte, empreinteDe(cle)));
+  const champs = { id: T.id, nom: T.nom, actif: T.actif, vu: T.derniereUtilisation };
+  let [a] = await db.select(champs).from(T).where(and(eq(T.empreinte, empreinteDe(cle)), eq(T.type, 'cle')));
+  if (!a) {
+    // Pas une clé : peut-être un jeton remis par OAuth (ChatGPT, Claude › Connecteurs…).
+    const id = await accesDuJeton(cle);
+    if (id !== null) [a] = await db.select(champs).from(T).where(and(eq(T.id, id), eq(T.type, 'oauth')));
+  }
   if (!a || !a.actif) return null;
   if (!a.vu || Date.now() - a.vu.getTime() > 60_000) {
     await db.update(T).set({ derniereUtilisation: new Date() }).where(eq(T.id, a.id)).catch((e) => console.error('Dernière utilisation non notée :', e));
@@ -96,7 +104,7 @@ export async function noterAppel(a: Appel): Promise<void> {
   } catch (e) { console.error('Appel externe non noté :', e); }
 }
 
-export const listerAcces = () => getDb().select({ id: S.accesExterne.id, nom: S.accesExterne.nom, prefixe: S.accesExterne.prefixe, actif: S.accesExterne.actif, derniereUtilisation: S.accesExterne.derniereUtilisation, creeLe: S.accesExterne.creeLe })
+export const listerAcces = () => getDb().select({ id: S.accesExterne.id, nom: S.accesExterne.nom, type: S.accesExterne.type, prefixe: S.accesExterne.prefixe, actif: S.accesExterne.actif, derniereUtilisation: S.accesExterne.derniereUtilisation, creeLe: S.accesExterne.creeLe })
   .from(S.accesExterne).orderBy(S.accesExterne.nom);
 
 export function derniersAppels(n = 50, idAcces?: number) {
