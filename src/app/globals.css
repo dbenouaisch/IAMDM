@@ -21,8 +21,8 @@
   --color-statut-alerte-texte: #9A3412;
   --color-statut-ko-fond: #FDE8E8;
   --color-statut-ko-texte: #9B1C1C;
-  --font-titre: "Raleway", "Open Sans", sans-serif;
-  --font-texte: "Open Sans", system-ui, sans-serif;
+  --font-titre: var(--police-titre), "Raleway", sans-serif;
+  --font-texte: var(--police-texte), "Open Sans", system-ui, sans-serif;
   --radius-ia: 7px;
   --radius-hero: 14px;
   --shadow-ia: 0 10px 30px rgba(30, 37, 52, 0.12);
