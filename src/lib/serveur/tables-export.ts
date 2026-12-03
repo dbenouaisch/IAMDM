@@ -5,7 +5,7 @@
  */
 export type CleTable = 'boutique' | 'societe' | 'personne' | 'affectation' | 'contrat' | 'referentielCode' | 'kpiBoutique' | 'journal' | 'utilisateur' | 'connexion';
 export type Groupe = 'reseau' | 'reglages' | 'tracabilite';
-export type TableExport = { cle: CleTable; groupe: Groupe; onglet: string; libelle: string; role: string; retirer?: string[] };
+export type TableExport = { cle: CleTable; groupe: Groupe; onglet: string; libelle: string; role: string; retirer?: string[]; /** Données d'accès : réservées à l'administrateur. */ admin?: true };
 
 /** Les tables sont présentées par famille : on trouve plus vite ce qu'on cherche. */
 export const GROUPES: { id: Groupe; libelle: string; phrase: string }[] = [
@@ -23,6 +23,9 @@ export const TABLES_EXPORT: TableExport[] = [
   { cle: 'referentielCode', groupe: 'reglages', onglet: 'Listes de choix', libelle: 'Listes de choix', role: 'Les valeurs proposées dans les fiches (fonctions, rôles, statuts, types de contrat) : code et libellé. Sert à traduire les codes des autres onglets.' },
   { cle: 'kpiBoutique', groupe: 'reglages', onglet: 'Indicateurs', libelle: 'Indicateurs', role: 'Les chiffres suivis par centre et par période.' },
   { cle: 'journal', groupe: 'tracabilite', onglet: 'Historique', libelle: 'Historique', role: 'Chaque modification : qui, quand, quel geste, la valeur avant et après.' },
-  { cle: 'utilisateur', groupe: 'tracabilite', onglet: 'Comptes', libelle: 'Comptes', role: 'Les personnes qui peuvent se connecter et leur rôle. Le mot de passe n’est jamais exporté.', retirer: ['motDePasseHash'] },
-  { cle: 'connexion', groupe: 'tracabilite', onglet: 'Connexions', libelle: 'Connexions', role: 'Chaque tentative de connexion : qui, quand, d’où, réussie ou non.' },
+  { cle: 'utilisateur', groupe: 'tracabilite', onglet: 'Comptes', libelle: 'Comptes', role: 'Les personnes qui peuvent se connecter et leur rôle. Le mot de passe n’est jamais exporté.', retirer: ['motDePasseHash'], admin: true },
+  { cle: 'connexion', groupe: 'tracabilite', onglet: 'Connexions', libelle: 'Connexions', role: 'Chaque tentative de connexion : qui, quand, d’où, réussie ou non.', admin: true },
 ];
+
+/** Les tables qu'un rôle peut exporter. */
+export const tablesPour = (admin: boolean) => TABLES_EXPORT.filter((t) => admin || !t.admin);

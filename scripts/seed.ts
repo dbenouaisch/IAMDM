@@ -42,7 +42,7 @@ async function main() {
   await db.execute(sql`SELECT setval('personne_matricule_seq', (SELECT COALESCE(MAX(matricule), 0) + 1 FROM personne), false)`);
 
   if (process.env.ADMIN_IDENTIFIANT && process.env.ADMIN_MOT_DE_PASSE) {
-    await db.insert(S.utilisateur).values({ identifiant: process.env.ADMIN_IDENTIFIANT, nom: process.env.ADMIN_NOM ?? 'Référent', role: 'referent', motDePasseHash: await bcrypt.hash(process.env.ADMIN_MOT_DE_PASSE, 12) }).onConflictDoNothing();
+    await db.insert(S.utilisateur).values({ identifiant: process.env.ADMIN_IDENTIFIANT, nom: process.env.ADMIN_NOM ?? 'Référent', role: 'administrateur', motDePasseHash: await bcrypt.hash(process.env.ADMIN_MOT_DE_PASSE, 12) }).onConflictDoNothing();
   }
   const [{ n }] = (await db.execute(sql`SELECT count(*)::int AS n FROM boutique`)).rows as { n: number }[];
   console.log(`Installation terminée : ${lignes.length} centres lus dans le fichier, ${n} centres en base.`);

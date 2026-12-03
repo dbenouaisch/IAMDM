@@ -3,18 +3,20 @@ import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { KpiCard } from '@/components/ui/KpiCard';
 import { ListeInteractive } from '@/components/ui/ListeInteractive';
 import { chargerReseau } from '@/lib/serveur/lecture';
+import { exigerSession } from '@/lib/serveur/session';
+import { peut } from '@/lib/roles';
 import { lignesPersonnes } from '@/lib/serveur/vues';
 
 export const metadata = { title: 'Personnes' };
 export default async function Personnes({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const r = await chargerReseau();
+  const [r, s] = await Promise.all([chargerReseau(), exigerSession()]);
   const enCours = r.affectations.filter(r.enCours);
   const enPoste = new Set(enCours.map((a) => a.idPersonne));
   return (
     <>
       <PageHeader titre="Les gérants et les équipes" phrase="Qui travaille où, avec quel rôle. Chaque personne rejoint un centre ou le Siège : son employeur se déduit tout seul."
-        action={<PrimaryButton href="/personnes/nouvelle" fixeMobile>J’ajoute une personne</PrimaryButton>}
+        action={peut(s.role, 'utilisateur') ? <PrimaryButton href="/personnes/nouvelle" fixeMobile>J’ajoute une personne</PrimaryButton> : undefined}
         chiffres={<>
         <KpiCard label="Personnes en poste" value={enPoste.size} />
         <KpiCard label="Gérants principaux" value={enCours.filter((a) => a.estPrincipal).length} hint={'pour ' + r.ouverts.length + ' centres ouverts'} />

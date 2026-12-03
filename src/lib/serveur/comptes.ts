@@ -7,9 +7,9 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { getDb, schema as S, type Tx } from './db';
 import { Refus } from './erreurs';
 import { journaliser } from './gestes';
+import type { Role } from '../roles';
 
 type Auteur = string;
-type Role = 'referent' | 'utilisateur';
 export const MDP_MIN = 10;
 
 /** Ce qui peut aller au journal : jamais le mot de passe ni son empreinte. */
@@ -23,11 +23,11 @@ async function compte(tx: Tx, id: number) {
   if (!u) throw new Refus('Ce compte est introuvable. Rechargez la page.');
   return u;
 }
-/** Il doit toujours rester au moins un référent actif, sinon plus personne ne peut administrer. */
-async function resteUnReferent(tx: Tx, sauf: number) {
+/** Il doit toujours rester au moins un administrateur actif, sinon plus personne ne peut gérer les comptes. */
+async function resteUnAdministrateur(tx: Tx, sauf: number) {
   const autres = await tx.select({ id: S.utilisateur.id }).from(S.utilisateur)
-    .where(and(eq(S.utilisateur.role, 'referent'), eq(S.utilisateur.actif, true), ne(S.utilisateur.id, sauf)));
-  if (!autres.length) throw new Refus('C’est le dernier référent actif : nommez d’abord un autre référent.');
+    .where(and(eq(S.utilisateur.role, 'administrateur'), eq(S.utilisateur.actif, true), ne(S.utilisateur.id, sauf)));
+  if (!autres.length) throw new Refus('C’est le dernier administrateur actif : nommez d’abord un autre administrateur.');
 }
 
 export async function creerCompte(auteur: Auteur, v: { identifiant: string; nom: string; role: Role; motDePasse: string }) {
@@ -43,7 +43,7 @@ export async function creerCompte(auteur: Auteur, v: { identifiant: string; nom:
   });
 }
 
-/** Le référent fixe un nouveau mot de passe (oubli, première connexion). Les sessions ouvertes de ce compte sont fermées. */
+/** L'administrateur fixe un nouveau mot de passe (oubli, première connexion). Les sessions ouvertes de ce compte sont fermées. */
 export async function definirMotDePasse(auteur: Auteur, id: number, motDePasse: string) {
   verifierMdp(motDePasse);
   return getDb().transaction(async (tx) => {
@@ -72,7 +72,7 @@ export async function modifierCompte(auteur: Auteur, idAuteur: number, id: numbe
   return getDb().transaction(async (tx) => {
     const u = await compte(tx, id);
     if (id === idAuteur && !v.actif) throw new Refus('Vous ne pouvez pas désactiver votre propre compte.');
-    if (u.role === 'referent' && u.actif && (!v.actif || v.role !== 'referent')) await resteUnReferent(tx, id);
+    if (u.role === 'administrateur' && u.actif && (!v.actif || v.role !== 'administrateur')) await resteUnAdministrateur(tx, id);
     const [n] = await tx.update(S.utilisateur).set({ actif: v.actif, role: v.role, nom: v.nom.trim() || u.nom, modifiePar: auteur,
       // Rôle ou accès changé : les sessions déjà ouvertes de ce compte ne valent plus.
       ...(v.actif !== u.actif || v.role !== u.role ? { versionSession: sql`${S.utilisateur.versionSession} + 1` } : {}) }).where(eq(S.utilisateur.id, id)).returning();

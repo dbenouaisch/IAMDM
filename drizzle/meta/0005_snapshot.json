@@ -1,0 +1,1564 @@
+{
+  "id": "3086a6ec-01bf-4e77-8e5a-54ab21d203a0",
+  "prevId": "0973d47c-7142-4623-893e-8704795780bb",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.affectation": {
+      "name": "affectation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "id_personne": {
+          "name": "id_personne",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_boutique": {
+          "name": "id_boutique",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_societe_employeur": {
+          "name": "id_societe_employeur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role_domaine": {
+          "name": "role_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'role'"
+        },
+        "role": {
+          "name": "role",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "est_principal": {
+          "name": "est_principal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "date_debut": {
+          "name": "date_debut",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_fin": {
+          "name": "date_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_systeme": {
+          "name": "source_systeme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Saisie'"
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "affectation_boutique_ix": {
+          "name": "affectation_boutique_ix",
+          "columns": [
+            {
+              "expression": "id_boutique",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "affectation_personne_ix": {
+          "name": "affectation_personne_ix",
+          "columns": [
+            {
+              "expression": "id_personne",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "affectation_id_personne_personne_id_fk": {
+          "name": "affectation_id_personne_personne_id_fk",
+          "tableFrom": "affectation",
+          "columnsFrom": [
+            "id_personne"
+          ],
+          "tableTo": "personne",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "affectation_id_boutique_boutique_id_fk": {
+          "name": "affectation_id_boutique_boutique_id_fk",
+          "tableFrom": "affectation",
+          "columnsFrom": [
+            "id_boutique"
+          ],
+          "tableTo": "boutique",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "affectation_id_societe_employeur_societe_id_fk": {
+          "name": "affectation_id_societe_employeur_societe_id_fk",
+          "tableFrom": "affectation",
+          "columnsFrom": [
+            "id_societe_employeur"
+          ],
+          "tableTo": "societe",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "affectation_role_fk": {
+          "name": "affectation_role_fk",
+          "tableFrom": "affectation",
+          "columnsFrom": [
+            "role_domaine",
+            "role"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "affectation_role_domaine": {
+          "name": "affectation_role_domaine",
+          "value": "\"affectation\".\"role_domaine\" = 'role'"
+        },
+        "affectation_dates": {
+          "name": "affectation_dates",
+          "value": "\"affectation\".\"date_fin\" IS NULL OR \"affectation\".\"date_fin\" >= \"affectation\".\"date_debut\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.boutique": {
+      "name": "boutique",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code_boutique": {
+          "name": "code_boutique",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nextval('boutique_code_seq')"
+        },
+        "nom_boutique": {
+          "name": "nom_boutique",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode_exploitation": {
+          "name": "mode_exploitation",
+          "type": "mode_exploitation",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_societe": {
+          "name": "id_societe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "statut_domaine": {
+          "name": "statut_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'statut_centre'"
+        },
+        "statut": {
+          "name": "statut",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'actif'"
+        },
+        "adresse": {
+          "name": "adresse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_postal": {
+          "name": "code_postal",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "departement": {
+          "name": "departement",
+          "type": "varchar(3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ville": {
+          "name": "ville",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "zone": {
+          "name": "zone",
+          "type": "zone",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telephone": {
+          "name": "telephone",
+          "type": "varchar(14)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url_fiche": {
+          "name": "url_fiche",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_debut": {
+          "name": "date_debut",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_fin": {
+          "name": "date_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_systeme": {
+          "name": "source_systeme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Saisie'"
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "boutique_code_uk": {
+          "name": "boutique_code_uk",
+          "columns": [
+            {
+              "expression": "code_boutique",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "boutique_societe_ix": {
+          "name": "boutique_societe_ix",
+          "columns": [
+            {
+              "expression": "id_societe",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "boutique_id_societe_societe_id_fk": {
+          "name": "boutique_id_societe_societe_id_fk",
+          "tableFrom": "boutique",
+          "columnsFrom": [
+            "id_societe"
+          ],
+          "tableTo": "societe",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "boutique_statut_fk": {
+          "name": "boutique_statut_fk",
+          "tableFrom": "boutique",
+          "columnsFrom": [
+            "statut_domaine",
+            "statut"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "boutique_statut_domaine": {
+          "name": "boutique_statut_domaine",
+          "value": "\"boutique\".\"statut_domaine\" = 'statut_centre'"
+        },
+        "boutique_cp_format": {
+          "name": "boutique_cp_format",
+          "value": "\"boutique\".\"code_postal\" IS NULL OR \"boutique\".\"code_postal\" ~ '^[0-9]{5}$'"
+        },
+        "boutique_dates": {
+          "name": "boutique_dates",
+          "value": "\"boutique\".\"date_fin\" IS NULL OR \"boutique\".\"date_debut\" IS NULL OR \"boutique\".\"date_fin\" >= \"boutique\".\"date_debut\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.connexion": {
+      "name": "connexion",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifiant": {
+          "name": "identifiant",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_utilisateur": {
+          "name": "id_utilisateur",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reussie": {
+          "name": "reussie",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "motif": {
+          "name": "motif",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ip": {
+          "name": "ip",
+          "type": "varchar(64)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "navigateur": {
+          "name": "navigateur",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "le": {
+          "name": "le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "connexion_identifiant_ix": {
+          "name": "connexion_identifiant_ix",
+          "columns": [
+            {
+              "expression": "identifiant",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "le",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "connexion_ip_ix": {
+          "name": "connexion_ip_ix",
+          "columns": [
+            {
+              "expression": "ip",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "le",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "connexion_le_ix": {
+          "name": "connexion_le_ix",
+          "columns": [
+            {
+              "expression": "le",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "connexion_id_utilisateur_utilisateur_id_fk": {
+          "name": "connexion_id_utilisateur_utilisateur_id_fk",
+          "tableFrom": "connexion",
+          "columnsFrom": [
+            "id_utilisateur"
+          ],
+          "tableTo": "utilisateur",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.contrat": {
+      "name": "contrat",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "id_boutique": {
+          "name": "id_boutique",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_societe": {
+          "name": "id_societe",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type_domaine": {
+          "name": "type_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'type_contrat'"
+        },
+        "type_contrat": {
+          "name": "type_contrat",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_debut": {
+          "name": "date_debut",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_fin": {
+          "name": "date_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_systeme": {
+          "name": "source_systeme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Saisie'"
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "contrat_boutique_ix": {
+          "name": "contrat_boutique_ix",
+          "columns": [
+            {
+              "expression": "id_boutique",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "contrat_id_boutique_boutique_id_fk": {
+          "name": "contrat_id_boutique_boutique_id_fk",
+          "tableFrom": "contrat",
+          "columnsFrom": [
+            "id_boutique"
+          ],
+          "tableTo": "boutique",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "contrat_id_societe_societe_id_fk": {
+          "name": "contrat_id_societe_societe_id_fk",
+          "tableFrom": "contrat",
+          "columnsFrom": [
+            "id_societe"
+          ],
+          "tableTo": "societe",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "contrat_type_fk": {
+          "name": "contrat_type_fk",
+          "tableFrom": "contrat",
+          "columnsFrom": [
+            "type_domaine",
+            "type_contrat"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "contrat_type_domaine": {
+          "name": "contrat_type_domaine",
+          "value": "\"contrat\".\"type_domaine\" = 'type_contrat'"
+        },
+        "contrat_dates": {
+          "name": "contrat_dates",
+          "value": "\"contrat\".\"date_fin\" IS NULL OR \"contrat\".\"date_fin\" >= \"contrat\".\"date_debut\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.journal": {
+      "name": "journal",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigserial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "table_nom": {
+          "name": "table_nom",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enregistrement_id": {
+          "name": "enregistrement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "varchar(30)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "geste": {
+          "name": "geste",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avant": {
+          "name": "avant",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "apres": {
+          "name": "apres",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auteur": {
+          "name": "auteur",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "le": {
+          "name": "le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "journal_cible_ix": {
+          "name": "journal_cible_ix",
+          "columns": [
+            {
+              "expression": "table_nom",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "enregistrement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.kpi_boutique": {
+      "name": "kpi_boutique",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "id_boutique": {
+          "name": "id_boutique",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicateur_domaine": {
+          "name": "indicateur_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'indicateur'"
+        },
+        "indicateur": {
+          "name": "indicateur",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "periode": {
+          "name": "periode",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valeur": {
+          "name": "valeur",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_systeme": {
+          "name": "source_systeme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Saisie'"
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "kpi_uk": {
+          "name": "kpi_uk",
+          "columns": [
+            {
+              "expression": "id_boutique",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "indicateur",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "periode",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "kpi_boutique_id_boutique_boutique_id_fk": {
+          "name": "kpi_boutique_id_boutique_boutique_id_fk",
+          "tableFrom": "kpi_boutique",
+          "columnsFrom": [
+            "id_boutique"
+          ],
+          "tableTo": "boutique",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "kpi_indicateur_fk": {
+          "name": "kpi_indicateur_fk",
+          "tableFrom": "kpi_boutique",
+          "columnsFrom": [
+            "indicateur_domaine",
+            "indicateur"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "kpi_indicateur_domaine": {
+          "name": "kpi_indicateur_domaine",
+          "value": "\"kpi_boutique\".\"indicateur_domaine\" = 'indicateur'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.personne": {
+      "name": "personne",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "matricule": {
+          "name": "matricule",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nextval('personne_matricule_seq')"
+        },
+        "nom": {
+          "name": "nom",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prenom": {
+          "name": "prenom",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fonction_domaine": {
+          "name": "fonction_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'fonction'"
+        },
+        "fonction": {
+          "name": "fonction",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "qualification": {
+          "name": "qualification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "num_qualification": {
+          "name": "num_qualification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "statut_domaine": {
+          "name": "statut_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'statut_personne'"
+        },
+        "statut": {
+          "name": "statut",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'actif'"
+        },
+        "date_debut": {
+          "name": "date_debut",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_fin": {
+          "name": "date_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_systeme": {
+          "name": "source_systeme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Saisie'"
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "personne_matricule_uk": {
+          "name": "personne_matricule_uk",
+          "columns": [
+            {
+              "expression": "matricule",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "personne_fonction_fk": {
+          "name": "personne_fonction_fk",
+          "tableFrom": "personne",
+          "columnsFrom": [
+            "fonction_domaine",
+            "fonction"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "personne_statut_fk": {
+          "name": "personne_statut_fk",
+          "tableFrom": "personne",
+          "columnsFrom": [
+            "statut_domaine",
+            "statut"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "personne_fonction_domaine": {
+          "name": "personne_fonction_domaine",
+          "value": "\"personne\".\"fonction_domaine\" = 'fonction'"
+        },
+        "personne_statut_domaine": {
+          "name": "personne_statut_domaine",
+          "value": "\"personne\".\"statut_domaine\" = 'statut_personne'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.referentiel_code": {
+      "name": "referentiel_code",
+      "schema": "",
+      "columns": {
+        "domaine": {
+          "name": "domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "libelle": {
+          "name": "libelle",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ordre": {
+          "name": "ordre",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "actif": {
+          "name": "actif",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "systeme": {
+          "name": "systeme",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "unite": {
+          "name": "unite",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cible": {
+          "name": "cible",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seuil_alerte": {
+          "name": "seuil_alerte",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "referentiel_code_domaine_code_pk": {
+          "name": "referentiel_code_domaine_code_pk",
+          "columns": [
+            "domaine",
+            "code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.societe": {
+      "name": "societe",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "nextval('societe_code_seq')"
+        },
+        "raison_sociale": {
+          "name": "raison_sociale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type_societe": {
+          "name": "type_societe",
+          "type": "type_societe",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "siren": {
+          "name": "siren",
+          "type": "varchar(9)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "statut_domaine": {
+          "name": "statut_domaine",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'statut_societe'"
+        },
+        "statut": {
+          "name": "statut",
+          "type": "varchar(60)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'actif'"
+        },
+        "adresse": {
+          "name": "adresse",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code_postal": {
+          "name": "code_postal",
+          "type": "varchar(5)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ville": {
+          "name": "ville",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telephone": {
+          "name": "telephone",
+          "type": "varchar(14)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_debut": {
+          "name": "date_debut",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_fin": {
+          "name": "date_fin",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_systeme": {
+          "name": "source_systeme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Saisie'"
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "societe_code_uk": {
+          "name": "societe_code_uk",
+          "columns": [
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "societe_siren_uk": {
+          "name": "societe_siren_uk",
+          "columns": [
+            {
+              "expression": "siren",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "societe_un_seul_siege": {
+          "name": "societe_un_seul_siege",
+          "columns": [
+            {
+              "expression": "type_societe",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "type_societe = 'siege'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "societe_statut_fk": {
+          "name": "societe_statut_fk",
+          "tableFrom": "societe",
+          "columnsFrom": [
+            "statut_domaine",
+            "statut"
+          ],
+          "tableTo": "referentiel_code",
+          "columnsTo": [
+            "domaine",
+            "code"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "societe_statut_domaine": {
+          "name": "societe_statut_domaine",
+          "value": "\"societe\".\"statut_domaine\" = 'statut_societe'"
+        },
+        "societe_siren_format": {
+          "name": "societe_siren_format",
+          "value": "\"societe\".\"siren\" IS NULL OR \"societe\".\"siren\" ~ '^[0-9]{9}$'"
+        },
+        "societe_cp_format": {
+          "name": "societe_cp_format",
+          "value": "\"societe\".\"code_postal\" IS NULL OR \"societe\".\"code_postal\" ~ '^[0-9]{5}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.utilisateur": {
+      "name": "utilisateur",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifiant": {
+          "name": "identifiant",
+          "type": "varchar(80)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nom": {
+          "name": "nom",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mot_de_passe_hash": {
+          "name": "mot_de_passe_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "role_utilisateur",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'utilisateur'"
+        },
+        "actif": {
+          "name": "actif",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "version_session": {
+          "name": "version_session",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "cree_le": {
+          "name": "cree_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_le": {
+          "name": "modifie_le",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "modifie_par": {
+          "name": "modifie_par",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "utilisateur_identifiant_uk": {
+          "name": "utilisateur_identifiant_uk",
+          "columns": [
+            {
+              "expression": "identifiant",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.mode_exploitation": {
+      "name": "mode_exploitation",
+      "schema": "public",
+      "values": [
+        "succursale",
+        "franchise"
+      ]
+    },
+    "public.role_utilisateur": {
+      "name": "role_utilisateur",
+      "schema": "public",
+      "values": [
+        "referent",
+        "utilisateur"
+      ]
+    },
+    "public.type_societe": {
+      "name": "type_societe",
+      "schema": "public",
+      "values": [
+        "siege",
+        "franchisee"
+      ]
+    },
+    "public.zone": {
+      "name": "zone",
+      "schema": "public",
+      "values": [
+        "Paris",
+        "Île-de-France",
+        "Province"
+      ]
+    }
+  },
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

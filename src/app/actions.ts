@@ -10,6 +10,7 @@ import * as C from '@/lib/serveur/comptes';
 import { attenteAvantEssai, noterConnexion } from '@/lib/serveur/connexions';
 import { messageErreur, refusDe, Refus } from '@/lib/serveur/erreurs';
 import { exigerSession, auteurDe, ouvrirSession } from '@/lib/serveur/session';
+import { ROLES } from '@/lib/roles';
 import { getDb, schema as S } from '@/lib/serveur/db';
 import { importerFichier, appliquerImport } from '@/lib/serveur/import-excel';
 
@@ -59,7 +60,7 @@ export async function seConnecter(_: unknown, fd: FormData): Promise<Resultat> {
   const attente = await attenteAvantEssai(identifiant, ip);
   if (attente > 0) {
     await noterConnexion({ identifiant, reussie: false, motif: 'attente', ip, navigateur });
-    return { ok: false, refus: 'Trop d’essais. Par sécurité, réessayez dans ' + attente + ' minute' + (attente > 1 ? 's' : '') + '. Mot de passe oublié ? Le référent peut vous en donner un nouveau.' };
+    return { ok: false, refus: 'Trop d’essais. Par sécurité, réessayez dans ' + attente + ' minute' + (attente > 1 ? 's' : '') + '. Mot de passe oublié ? L’administrateur peut vous en donner un nouveau.' };
   }
   const [u] = await getDb().select().from(S.utilisateur).where(eq(S.utilisateur.identifiant, identifiant));
   const bon = await bcrypt.compare(mdp, u?.motDePasseHash ?? (await (leurre ??= bcrypt.hash('leurre-' + Math.random(), 12))));
@@ -74,7 +75,7 @@ export async function seConnecter(_: unknown, fd: FormData): Promise<Resultat> {
 
 // ---------- Les 5 gestes ----------
 export async function ouvrirCentre(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ nomBoutique: txt.min(1), modeExploitation: z.enum(['succursale', 'franchise'], { message: 'Choisissez succursale ou franchise.' }), adresse: txt.min(1), codePostal: txt.min(1), ville: txt.min(1),
       telephone: optTxt, email: optTxt, idSociete: optIdent, dateOuverture: date, referenceContrat: optTxt }), fd);
@@ -83,7 +84,7 @@ export async function ouvrirCentre(_: unknown, fd: FormData): Promise<Resultat> 
   });
 }
 export async function changerExploitant(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ codeBoutique: ident, idSociete: optIdent, dateReprise: date, reference: optTxt }), fd);
     if (!v.idSociete) throw new Refus('Choisissez la société qui reprend le centre.', { idSociete: 'Choisissez dans la liste.' });
@@ -92,7 +93,7 @@ export async function changerExploitant(_: unknown, fd: FormData): Promise<Resul
   });
 }
 export async function ajouterPersonne(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ codeBoutique: z.union([z.literal('siege'), ident], { message: 'Choisissez le centre, ou le Siège.' }), idPersonne: optIdent, nom: optTxt, prenom: optTxt, fonction: optTxt, qualification: optTxt, email: optTxt, role: txt.min(1), estPrincipal: z.string().optional(), dateDebut: date }), fd);
     const nouvelle = !v.idPersonne ? (v.nom && v.prenom && v.fonction ? { nom: v.nom, prenom: v.prenom, fonction: v.fonction, qualification: v.qualification, email: v.email } : null) : null;
@@ -105,7 +106,7 @@ export async function ajouterPersonne(_: unknown, fd: FormData): Promise<Resulta
   });
 }
 export async function retirerPersonne(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ idAffectation: ident, dateFin: date }), fd);
     const r = await G.retirerPersonne(auteurDe(s), v);
@@ -113,7 +114,7 @@ export async function retirerPersonne(_: unknown, fd: FormData): Promise<Resulta
   });
 }
 export async function fermerCentre(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ codeBoutique: ident, dateFermeture: date, confirmation: z.literal('on', { message: 'Cochez la case pour confirmer.' }) }), fd);
     const r = await G.fermerCentre(auteurDe(s), v);
@@ -121,7 +122,7 @@ export async function fermerCentre(_: unknown, fd: FormData): Promise<Resultat> 
   });
 }
 export async function corrigerCentre(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ codeBoutique: ident, nomBoutique: txt.min(1), adresse: optTxt, codePostal: optTxt, ville: optTxt, telephone: optTxt, email: optTxt, urlFiche: optTxt,
       modeExploitation: z.string().optional().transform((x) => (x === 'succursale' || x === 'franchise' ? x : null)), idSociete: optIdent, statut: txt.min(1) }), fd);
@@ -133,7 +134,7 @@ export async function corrigerCentre(_: unknown, fd: FormData): Promise<Resultat
 
 // ---------- Sociétés, personnes ----------
 export async function enregistrerSociete(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ code: optIdent, raisonSociale: txt.min(1), typeSociete: z.enum(['siege', 'franchisee']), siren: optTxt, statut: txt.min(1), adresse: optTxt, codePostal: optTxt, ville: optTxt, telephone: optTxt, email: optTxt }), fd);
     const { code, ...fiche } = v;
@@ -142,7 +143,7 @@ export async function enregistrerSociete(_: unknown, fd: FormData): Promise<Resu
   });
 }
 export async function corrigerPersonne(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession();
+  const s = await exigerSession('utilisateur');
   return executer(async () => {
     const v = lire(z.object({ matricule: ident, nom: txt.min(1), prenom: txt.min(1), fonction: txt.min(1), qualification: optTxt, numQualification: optTxt, email: optTxt, statut: txt.min(1) }), fd);
     const { matricule, ...fiche } = v;
@@ -151,7 +152,7 @@ export async function corrigerPersonne(_: unknown, fd: FormData): Promise<Result
   });
 }
 
-// ---------- Administration (référent) ----------
+// ---------- Administration (référent ; comptes : administrateur) ----------
 export async function enregistrerCode(_: unknown, fd: FormData): Promise<Resultat> {
   const s = await exigerSession('referent');
   return executer(async () => {
@@ -161,9 +162,9 @@ export async function enregistrerCode(_: unknown, fd: FormData): Promise<Resulta
   }, ['/admin']);
 }
 // ---------- Comptes ----------
-const role = z.enum(['referent', 'utilisateur']);
+const role = z.enum(ROLES);
 export async function creerUtilisateur(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession('referent');
+  const s = await exigerSession('administrateur');
   return executer(async () => {
     const v = lire(z.object({ identifiant: txt.min(3, 'Au moins 3 caractères.'), nom: txt.min(1, 'Indiquez le nom.'), role, motDePasse: z.string().min(C.MDP_MIN, 'Au moins ' + C.MDP_MIN + ' caractères.') }), fd);
     await C.creerCompte(auteurDe(s), v);
@@ -171,7 +172,7 @@ export async function creerUtilisateur(_: unknown, fd: FormData): Promise<Result
   }, ['/admin']);
 }
 export async function definirMotDePasse(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession('referent');
+  const s = await exigerSession('administrateur');
   return executer(async () => {
     const v = lire(z.object({ id: ident, motDePasse: z.string().min(C.MDP_MIN, 'Au moins ' + C.MDP_MIN + ' caractères.') }), fd);
     const u = await C.definirMotDePasse(auteurDe(s), v.id, v.motDePasse);
@@ -179,7 +180,7 @@ export async function definirMotDePasse(_: unknown, fd: FormData): Promise<Resul
   }, ['/admin']);
 }
 export async function modifierCompte(_: unknown, fd: FormData): Promise<Resultat> {
-  const s = await exigerSession('referent');
+  const s = await exigerSession('administrateur');
   return executer(async () => {
     const v = lire(z.object({ id: ident, nom: txt, role, actif: z.enum(['oui', 'non']) }), fd);
     const u = await C.modifierCompte(auteurDe(s), s.id, v.id, { nom: v.nom, role: v.role, actif: v.actif === 'oui' });

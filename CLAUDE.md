@@ -11,7 +11,7 @@ Utilisateurs : direction et référent réseau, **non techniques, très peu de t
 - Next.js 16 (App Router, Server Actions, `src/proxy.ts` = garde d'accès), React 19, TypeScript strict.
 - Tailwind CSS 4 : **thème centralisé dans `src/app/globals.css` (`@theme`)**. Aucune couleur codée en dur ailleurs.
 - PostgreSQL 16 + Drizzle ORM (`src/lib/db/schema.ts`), migrations SQL versionnées dans `drizzle/`.
-- Sessions : cookie signé (jose), mots de passe bcrypt, 2 rôles : `referent` / `utilisateur`.
+- Sessions : cookie signé (jose), mots de passe bcrypt, 4 rôles cumulatifs (`src/lib/roles.ts`) : `lecteur` (consulte) < `utilisateur` (gestes) < `referent` (export, import Excel, listes de choix, historique) < `administrateur` (comptes, connexions, sauvegarde). Côté serveur : `exigerSession('utilisateur')` etc. ; côté écran : `peut(role, minimum)`.
 - Déploiement : Docker Compose sur VPS OVH (`docker-compose.yml`) : `db` (dédiée, réseau interne), `installation` (migrations + données de départ), `app`, `caddy` (HTTPS), `sauvegarde` (pg_dump nocturne).
 
 ## Commandes
@@ -19,7 +19,7 @@ Utilisateurs : direction et référent réseau, **non techniques, très peu de t
 npm ci
 cp .env.example .env          # en local : DATABASE_URL=postgres://mdm:mdm@localhost:5432/mdm, COOKIE_SECURE=false
 npm run db:migrate            # applique drizzle/*.sql
-ADMIN_IDENTIFIANT=referent ADMIN_MOT_DE_PASSE='…' npm run db:seed   # listes, Siège, 91 centres du fichier, compte référent
+ADMIN_IDENTIFIANT=admin ADMIN_MOT_DE_PASSE='…' npm run db:seed   # listes, Siège, 91 centres du fichier, compte administrateur
 npm run dev                   # http://localhost:3000
 npm test                      # règles métier (sans base)
 npm run test:integration      # + parcours complet des gestes sur une vraie base (mdm_test, vidée à chaque fois)
@@ -32,7 +32,7 @@ Changer le schéma : modifier `src/lib/db/schema.ts` → `npm run db:generer` �
 ```
 src/lib/regles/index.ts      Règles PURES (localisation, formats, complétude, « À faire », tri, recherche) — testées
 src/lib/serveur/gestes.ts    Les 5 gestes métier + corrections : 1 geste = 1 transaction + journal
-src/lib/serveur/comptes.ts   Comptes : création, mot de passe, activation (jamais le mot de passe au journal ; toujours 1 référent actif)
+src/lib/serveur/comptes.ts   Comptes : création, mot de passe, activation (jamais le mot de passe au journal ; toujours 1 administrateur actif)
 src/lib/serveur/connexions.ts  Journal des connexions (table `connexion`) + frein : 5 échecs/compte ou 20/adresse IP en 15 min
 src/lib/serveur/lecture.ts   Lectures (le réseau est petit : tout est chargé, calculé côté serveur)
 src/lib/serveur/vues.ts      Mise en forme des listes (une « Ligne » par carte)

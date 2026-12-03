@@ -6,6 +6,8 @@ import { CollapsibleCard } from '@/components/ui/CollapsibleCard';
 import { Champs } from '@/components/ui/Champs';
 import { Gestes } from '@/components/formulaires/Gestes';
 import { chargerReseau, historique } from '@/lib/serveur/lecture';
+import { exigerSession } from '@/lib/serveur/session';
+import { peut } from '@/lib/roles';
 import { dateFr, dateIso } from '@/lib/regles';
 
 const MODE: Record<string, string> = { succursale: 'Succursale', franchise: 'Franchise' };
@@ -14,7 +16,7 @@ const ACTION: Record<string, string> = { creation: 'Création', modification: 'M
 export default async function FicheCentre({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ geste?: string }> }) {
   const code = Number((await params).code);
   const { geste } = await searchParams;
-  const [r, histo] = await Promise.all([chargerReseau(), historique('boutique', code, 5)]);
+  const [r, histo, session] = await Promise.all([chargerReseau(), historique('boutique', code, 5), exigerSession()]);
   const b = r.boutiques.find((x) => x.codeBoutique === code);
   if (!b) notFound();
   const soc = new Map(r.societes.map((x) => [x.id, x]));
@@ -56,7 +58,7 @@ export default async function FicheCentre({ params, searchParams }: { params: Pr
             detail={<Champs champs={histo.map((h) => ({ l: jourFr(h.le), v: (ACTION[h.action] ?? h.action) + ' · ' + h.auteur }))} />} />
         </div>
         <aside aria-label="Que se passe-t-il pour ce centre ?" className="panneau-collant w-full flex-[1_1_360px] rounded-ia border border-ia-bord bg-ia-fond p-5 lg:sticky lg:max-w-[460px]">
-          <Gestes initial={geste} d={{
+          {!peut(session.role, 'utilisateur') ? <p className="m-0">Vous consultez ce centre en lecture seule. Pour signaler un changement, adressez-vous à un utilisateur ou au référent.</p> : <Gestes initial={geste} d={{
             codeBoutique: b.codeBoutique, mode: b.modeExploitation, ferme, aujourdhui: r.jour, contratEnCours: !!ct,
             franchisees: r.societes.filter((x) => x.typeSociete === 'franchisee' && x.statut === 'actif' && x.id !== ct?.idSociete).map((x) => ({ v: x.id, l: x.raisonSociale })),
             societes: r.societes.filter((x) => x.statut === 'actif').map((x) => ({ v: x.id, l: x.raisonSociale + (x.typeSociete === 'siege' ? ' (Siège)' : '') })),
@@ -64,7 +66,7 @@ export default async function FicheCentre({ params, searchParams }: { params: Pr
             fonctions: r.options('fonction'), roles: r.options('role'), statuts: r.options('statut_centre', b.statut),
             equipe: equipe.map((a) => ({ id: a.id, libelle: nomP(a.idPersonne) + ' · ' + r.libelle('role', a.role) + (a.estPrincipal ? ' principal' : '') })),
             centre: { nomBoutique: b.nomBoutique, adresse: b.adresse, codePostal: b.codePostal, ville: b.ville, telephone: b.telephone, email: b.email, urlFiche: b.urlFiche, modeExploitation: b.modeExploitation, idSociete: b.idSociete, statut: b.statut },
-          }} />
+          }} />}
         </aside>
       </div>
     </>

@@ -13,7 +13,7 @@ Source fonctionnelle : documents du projet claude.ai « Afnor v2 » (`claude/mod
 | `kpi_boutique` | (centre, indicateur, période) | Indicateurs par centre et par période |
 | `referentiel_code` | (`domaine`, `code`) | Listes de choix ; `systeme` = valeur utilisée par les règles |
 | `journal` | `id` | Historique : table, id, action, geste, avant, après, auteur, date |
-| `utilisateur` | `identifiant` | Comptes, rôle `referent` \| `utilisateur` ; `version_session` augmente à chaque changement de mot de passe, rôle ou accès |
+| `utilisateur` | `identifiant` | Comptes, rôle `lecteur` \| `utilisateur` \| `referent` \| `administrateur` (cumulatifs) ; `version_session` augmente à chaque changement de mot de passe, rôle ou accès |
 | `connexion` | `id` | Journal des tentatives de connexion (réussie ou non, motif, adresse IP, navigateur ; jamais le mot de passe) |
 
 Valeurs codées : clé étrangère composite (`*_domaine`, code) vers `referentiel_code`, avec un CHECK qui fige le domaine. Valeurs figées (`type_societe`, `mode_exploitation`, `zone`) : types énumérés PostgreSQL.

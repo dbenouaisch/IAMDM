@@ -1,11 +1,11 @@
 import { getDb, schema as S } from '@/lib/serveur/db';
-import { sessionValide } from '@/lib/serveur/session';
+import { sessionAuMoins } from '@/lib/serveur/session';
 import { aujourdhui } from '@/lib/regles';
 export const dynamic = 'force-dynamic';
-/** Sauvegarde complète téléchargeable (référent). */
+/** Sauvegarde complète téléchargeable (administrateur). */
 export async function GET() {
-  const s = await sessionValide();
-  if (s?.role !== 'referent') return new Response('Réservé au référent.', { status: 403 });
+  const s = await sessionAuMoins('administrateur');
+  if (!s) return new Response('Réservé à l’administrateur.', { status: 403 });
   const db = getDb();
   const [societes, boutiques, personnes, affectations, contrats, codes, kpi, journal] = await Promise.all([
     db.select().from(S.societe), db.select().from(S.boutique), db.select().from(S.personne), db.select().from(S.affectation),

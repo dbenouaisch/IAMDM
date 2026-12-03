@@ -95,15 +95,15 @@ d('gestes sur une vraie base', () => {
     expect(fin.date_fin).toBe('2025-12-31');
   });
 
-  it('gère les comptes : création, mots de passe, désactivation, dernier référent', async () => {
+  it('gère les comptes : création, mots de passe, désactivation, dernier administrateur', async () => {
     const C = await import('../src/lib/serveur/comptes');
     const bcrypt = (await import('bcryptjs')).default;
-    const ref = await C.creerCompte('test', { identifiant: 'Chef', nom: 'Chef', role: 'referent', motDePasse: 'motdepasse-1' });
+    const ref = await C.creerCompte('test', { identifiant: 'Chef', nom: 'Chef', role: 'administrateur', motDePasse: 'motdepasse-1' });
     expect(ref.identifiant).toBe('chef');
     await expect(C.creerCompte('test', { identifiant: 'chef', nom: 'Autre', role: 'utilisateur', motDePasse: 'motdepasse-1' })).rejects.toThrow(/déjà pris/);
     await expect(C.creerCompte('test', { identifiant: 'court', nom: 'X', role: 'utilisateur', motDePasse: 'court' })).rejects.toThrow(/10 caractères/);
     const u = await C.creerCompte('test', { identifiant: 'marie', nom: 'Marie', role: 'utilisateur', motDePasse: 'motdepasse-1' });
-    // Le référent redéfinit un mot de passe.
+    // L'administrateur redéfinit un mot de passe.
     await C.definirMotDePasse('test', u.id, 'nouveau-secret-2');
     const [h] = await q('SELECT mot_de_passe_hash FROM utilisateur WHERE id=$1', [u.id]);
     expect(await bcrypt.compare('nouveau-secret-2', h.mot_de_passe_hash)).toBe(true);
@@ -114,10 +114,10 @@ d('gestes sur une vraie base', () => {
     const j = await q("SELECT avant::text, apres::text FROM journal WHERE table_nom='utilisateur'");
     expect(j.length).toBeGreaterThan(0);
     expect(j.some((l) => /\$2[aby]\$|nouveau-secret|encore-autre|motdepasse/.test((l.avant ?? '') + (l.apres ?? '')))).toBe(false);
-    // Le dernier référent actif ne peut être ni désactivé ni rétrogradé ; on ne se désactive pas soi-même.
-    await expect(C.modifierCompte('test', u.id, ref.id, { actif: false, role: 'referent', nom: 'Chef' })).rejects.toThrow(/dernier référent/);
-    await expect(C.modifierCompte('test', u.id, ref.id, { actif: true, role: 'utilisateur', nom: 'Chef' })).rejects.toThrow(/dernier référent/);
-    await expect(C.modifierCompte('test', ref.id, ref.id, { actif: false, role: 'referent', nom: 'Chef' })).rejects.toThrow(/propre compte/);
+    // Le dernier administrateur actif ne peut être ni désactivé ni rétrogradé ; on ne se désactive pas soi-même.
+    await expect(C.modifierCompte('test', u.id, ref.id, { actif: false, role: 'administrateur', nom: 'Chef' })).rejects.toThrow(/dernier administrateur/);
+    await expect(C.modifierCompte('test', u.id, ref.id, { actif: true, role: 'referent', nom: 'Chef' })).rejects.toThrow(/dernier administrateur/);
+    await expect(C.modifierCompte('test', ref.id, ref.id, { actif: false, role: 'administrateur', nom: 'Chef' })).rejects.toThrow(/propre compte/);
     const n = await C.modifierCompte('test', ref.id, u.id, { actif: false, role: 'utilisateur', nom: 'Marie' });
     expect(n.actif).toBe(false);
     // Chaque changement de mot de passe, de rôle ou d'accès ferme les sessions ouvertes (version + 1) ; un simple renommage non.

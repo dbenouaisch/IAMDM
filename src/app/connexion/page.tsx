@@ -13,13 +13,13 @@ export default async function Connexion() {
         <Image src="/logo-blanc.png" alt="Idéal Audition" width={120} height={82} priority />
         <span className="text-sm font-semibold text-ia-orange-clair">Espace direction · Référentiel du réseau</span>
         <h1 className="m-0 text-3xl font-bold text-white">Bonjour</h1>
-        <p className="m-0 text-ia-hero-texte">Connectez-vous avec l’identifiant que votre référent vous a donné.</p>
+        <p className="m-0 text-ia-hero-texte">Connectez-vous avec l’identifiant que l’administrateur vous a donné.</p>
       </div>
       <Formulaire action={seConnecter} bouton="Je me connecte">
         <Champ libelle="Identifiant" nom="identifiant" requis autoComplete="username" />
         <Champ libelle="Mot de passe" nom="motDePasse" type="password" requis autoComplete="current-password" />
       </Formulaire>
-      <p className="m-0 text-[15px] text-ia-doux">Mot de passe oublié ? Demandez à votre référent : il peut vous en donner un nouveau.</p>
+      <p className="m-0 text-[15px] text-ia-doux">Mot de passe oublié ? Demandez à l’administrateur : il peut vous en donner un nouveau.</p>
     </main>
   );
 }

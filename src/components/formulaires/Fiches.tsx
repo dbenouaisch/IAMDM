@@ -4,9 +4,9 @@ import * as A from '@/app/actions';
 import type { Societe, Personne } from '@/lib/db/schema';
 
 type Opt = { v: string; l: string };
-export function FormSociete({ societe: s, statuts, siegeExiste }: { societe: Societe | null; statuts: Opt[]; siegeExiste: boolean }) {
+export function FormSociete({ societe: s, statuts, siegeExiste, lectureSeule }: { societe: Societe | null; statuts: Opt[]; siegeExiste: boolean; lectureSeule?: boolean }) {
   return (
-    <Formulaire action={A.enregistrerSociete} bouton="J’enregistre">
+    <Formulaire action={A.enregistrerSociete} bouton="J’enregistre" lectureSeule={lectureSeule}>
       {s && <input type="hidden" name="code" value={s.code} />}
       <Champ libelle="Raison sociale" nom="raisonSociale" requis defaut={s?.raisonSociale} />
       <Champ libelle="Type" nom="typeSociete" requis defaut={s?.typeSociete ?? 'franchisee'} options={[...(siegeExiste ? [] : [{ v: 'siege', l: 'Siège' }]), { v: 'franchisee', l: 'Société franchisée' }]} />
@@ -19,9 +19,9 @@ export function FormSociete({ societe: s, statuts, siegeExiste }: { societe: Soc
     </Formulaire>
   );
 }
-export function FormPersonne({ personne: p, fonctions, statuts }: { personne: Personne; fonctions: Opt[]; statuts: Opt[] }) {
+export function FormPersonne({ personne: p, fonctions, statuts, lectureSeule }: { personne: Personne; fonctions: Opt[]; statuts: Opt[]; lectureSeule?: boolean }) {
   return (
-    <Formulaire action={A.corrigerPersonne} bouton="J’enregistre">
+    <Formulaire action={A.corrigerPersonne} bouton="J’enregistre" lectureSeule={lectureSeule}>
       <input type="hidden" name="matricule" value={p.matricule} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Champ libelle="Prénom" nom="prenom" requis defaut={p.prenom} /><Champ libelle="Nom" nom="nom" requis defaut={p.nom} /></div>
       <Champ libelle="Fonction (son métier)" nom="fonction" requis defaut={p.fonction} options={fonctions} />

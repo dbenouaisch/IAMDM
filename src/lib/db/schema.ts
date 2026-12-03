@@ -17,7 +17,7 @@ import {
 export const typeSociete = pgEnum('type_societe', ['siege', 'franchisee']);
 export const modeExploitation = pgEnum('mode_exploitation', ['succursale', 'franchise']);
 export const zone = pgEnum('zone', ['Paris', 'Île-de-France', 'Province']);
-export const roleUtilisateur = pgEnum('role_utilisateur', ['referent', 'utilisateur']);
+export const roleUtilisateur = pgEnum('role_utilisateur', ['lecteur', 'utilisateur', 'referent', 'administrateur']);
 
 /** Colonnes de traçabilité communes à toutes les tables. */
 const trace = {

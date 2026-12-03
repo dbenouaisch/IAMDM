@@ -1,6 +1,6 @@
 /**
  * Connexions : chaque essai est noté (réussi ou non, identifiant tapé, adresse IP, navigateur), jamais le mot de passe.
- * Ce journal sert à freiner les essais répétés et au référent pour repérer un accès suspect (Administration).
+ * Ce journal sert à freiner les essais répétés et à l'administrateur pour repérer un accès suspect (Administration).
  * Pas d'import 'server-only' : vitest charge ce module.
  */
 import { and, desc, eq, gt, gte, isNull, ne, or, sql } from 'drizzle-orm';

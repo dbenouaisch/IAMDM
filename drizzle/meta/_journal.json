@@ -36,6 +36,13 @@
       "when": 1796218460712,
       "tag": "0004_securite_connexions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796304744814,
+      "tag": "0005_quatre_roles",
+      "breakpoints": true
     }
   ]
 }

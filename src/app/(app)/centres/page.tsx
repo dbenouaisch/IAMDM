@@ -3,12 +3,14 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { ListeInteractive, type Filtre } from '@/components/ui/ListeInteractive';
 import { chargerReseau } from '@/lib/serveur/lecture';
+import { exigerSession } from '@/lib/serveur/session';
+import { peut } from '@/lib/roles';
 import { lignesCentres } from '@/lib/serveur/vues';
 
 export const metadata = { title: 'Centres' };
 export default async function Centres({ searchParams }: { searchParams: Promise<{ region?: string; dep?: string; q?: string; filtre?: string }> }) {
   const sp = await searchParams;
-  const r = await chargerReseau();
+  const [r, s] = await Promise.all([chargerReseau(), exigerSession()]);
   const lignes = lignesCentres(r);
   const ouverts = r.ouverts;
   const filtres: Filtre[] = [
@@ -19,7 +21,7 @@ export default async function Centres({ searchParams }: { searchParams: Promise<
   ];
   return (
     <>
-      <PageHeader titre="Les centres du réseau" phrase="Chaque centre, son adresse, son exploitant et son équipe. Ouvrez une fiche pour tout faire depuis un seul endroit." action={<PrimaryButton href="/centres/nouveau" fixeMobile>J’ouvre un centre</PrimaryButton>}
+      <PageHeader titre="Les centres du réseau" phrase="Chaque centre, son adresse, son exploitant et son équipe. Ouvrez une fiche pour tout faire depuis un seul endroit." action={peut(s.role, 'utilisateur') ? <PrimaryButton href="/centres/nouveau" fixeMobile>J’ouvre un centre</PrimaryButton> : undefined}
         chiffres={<>
         <KpiCard label="Centres ouverts" value={ouverts.length} hint="Paris, Île-de-France et Province" />
         <KpiCard label="Fiches complètes" value={ouverts.filter((b) => r.etatCentre(b).complete).length} hint={'sur ' + ouverts.length} />

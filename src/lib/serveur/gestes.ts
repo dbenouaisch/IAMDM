@@ -27,7 +27,7 @@ async function societeParId(tx: Tx, id: number) {
 }
 async function siege(tx: Tx) {
   const [s] = await tx.select().from(S.societe).where(eq(S.societe.typeSociete, 'siege'));
-  if (!s) throw new Refus('La société Siège n’existe pas encore. Le référent doit la créer dans Sociétés.');
+  if (!s) throw new Refus('La société Siège n’existe pas encore. Créez-la d’abord dans Sociétés.');
   return s;
 }
 async function contratEnCours(tx: Tx, idBoutique: number, jour: string) {

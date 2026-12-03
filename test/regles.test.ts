@@ -3,6 +3,7 @@ import {
   deduireLocalisation, formaterTelephone, formaterNom, sirenValide, emailValide, veille, enCours, seChevauchent,
   etatFiche, controleRattachement, pointsAFaire, trier, basculerCritere, correspond, dateFr, dateIso, enCode, grouper,
 } from '../src/lib/regles';
+import { peut, ROLES, INFO_ROLES } from '../src/lib/roles';
 
 describe('localisation (règle 8)', () => {
   it('déduit département, zone et région', () => {
@@ -117,5 +118,15 @@ describe('utilitaires', () => {
     expect(g.get(1)?.map((x) => x.n)).toEqual(['a', 'c']);
     expect(g.get(2)?.length).toBe(1);
     expect(g.has(3)).toBe(false);
+  });
+});
+
+describe('rôles', () => {
+  it('chaque rôle inclut les droits des précédents', () => {
+    expect(peut('lecteur', 'utilisateur')).toBe(false);
+    expect(peut('utilisateur', 'utilisateur')).toBe(true);
+    expect(peut('referent', 'administrateur')).toBe(false);
+    expect(peut('administrateur', 'lecteur')).toBe(true);
+    expect(ROLES.every((r) => INFO_ROLES[r].ajoute.length > 0)).toBe(true);
   });
 });

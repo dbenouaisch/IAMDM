@@ -8,9 +8,10 @@ type Action = (etat: unknown, fd: FormData) => Promise<Resultat>;
 const Ctx = createContext<Record<string, string>>({});
 
 /** Formulaire relié à une action serveur : erreurs sous les champs, fenêtre de refus, message de réussite. */
-export function Formulaire({ action, children, bouton, secondaire, className = '', apres, discret = false }: {
+export function Formulaire({ action, children, bouton, secondaire, className = '', apres, discret = false, lectureSeule = false }: {
   action: Action; children: React.ReactNode; bouton: string; secondaire?: React.ReactNode; className?: string; apres?: (r: Resultat) => void;
   /** Bouton secondaire : quand l'écran a déjà son bouton principal (un seul par écran). */ discret?: boolean;
+  /** Rôle Lecteur : les champs restent lisibles, grisés, sans bouton d'envoi. */ lectureSeule?: boolean;
 }) {
   const [etat, envoyer, enCours] = useActionState(action, null as Resultat | null);
   const [refus, setRefus] = useState<Resultat | null>(null);
@@ -28,11 +29,11 @@ export function Formulaire({ action, children, bouton, secondaire, className = '
       {/* Envoi manuel : la saisie reste en place après un refus (une action de formulaire React viderait les champs). */}
       <form ref={form} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => envoyer(fd)); }} className={'flex flex-col gap-4 ' + className} noValidate>
         {etat?.ok && <p role="status" className="m-0 rounded-ia bg-statut-ok-fond p-4 font-semibold text-statut-ok-texte">{etat.message}</p>}
-        {children}
-        <div className={discret ? 'flex flex-wrap items-center gap-4' : 'flex flex-wrap items-center gap-4 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-ia-bord max-sm:bg-white max-sm:p-3'}>
+        {lectureSeule ? <fieldset disabled className="contents">{children}</fieldset> : children}
+        {!lectureSeule && <div className={discret ? 'flex flex-wrap items-center gap-4' : 'flex flex-wrap items-center gap-4 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-4 max-sm:border-t max-sm:border-ia-bord max-sm:bg-white max-sm:p-3'}>
           <button className={(discret ? 'btn-secondaire' : 'btn-principal') + ' max-sm:flex-1'} disabled={enCours}>{enCours ? 'Un instant…' : bouton}</button>
           {secondaire}
-        </div>
+        </div>}
       </form>
       {refus && !refus.ok && (
         <Dialogue titre="Ce n’est pas encore enregistré" raison={refus.refus}

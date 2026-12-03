@@ -2,9 +2,11 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { OuvrirCentre } from '@/components/formulaires/OuvrirCentre';
 import { chargerReseau } from '@/lib/serveur/lecture';
+import { exigerSession } from '@/lib/serveur/session';
 
 export const metadata = { title: 'J’ouvre un centre' };
 export default async function Nouveau() {
+  await exigerSession('utilisateur');
   const r = await chargerReseau();
   return (
     <>

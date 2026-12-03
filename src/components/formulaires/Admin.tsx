@@ -6,6 +6,7 @@ import { Dialogue } from '../ui/Dialogue';
 import { StatusBadge } from '../ui/StatusBadge';
 import * as A from '@/app/actions';
 import type { TableExport } from '@/lib/serveur/tables-export';
+import { ROLES, INFO_ROLES, type Role } from '@/lib/roles';
 
 type Apercu = Extract<Awaited<ReturnType<typeof A.previsualiserImport>>, { ok: true }>;
 
@@ -82,41 +83,76 @@ export function ListeCodes({ domaine, libelle, codes }: { domaine: string; libel
   );
 }
 
-export type CompteVue = { id: number; identifiant: string; nom: string; role: 'referent' | 'utilisateur'; actif: boolean; moi: boolean };
+export type CompteVue = { id: number; identifiant: string; nom: string; role: Role; actif: boolean; moi: boolean };
 type Remise = { titre: string; identifiant: string; motDePasse: string };
 
-const ROLES = [
-  { v: 'utilisateur', l: 'Utilisateur', d: 'Consulte le référentiel et fait les gestes du quotidien : ouvrir un centre, composer une équipe, corriger une fiche.' },
-  { v: 'referent', l: 'Référent', d: 'Tout ce que fait un utilisateur, plus cette page : comptes, listes de choix, import Excel, historique.' },
-] as const;
+const OPTIONS_ROLES = ROLES.map((r) => ({ v: r, l: INFO_ROLES[r].libelle }));
 
 /** Identifiant proposé à partir du nom : « Marie Dupont » → « marie.dupont ». */
 const suggerer = (nom: string) => nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, '.').replace(/[^a-z0-9._@-]/g, '');
 
 /**
- * Gestion des comptes, dans l'ordre de l'histoire du référent :
+ * Gestion des comptes, dans l'ordre de l'histoire de l'administrateur :
  * 1. je vois qui a accès ; 2. j'ajoute quelqu'un ; 3. je lui transmets ses identifiants ; 4. plus tard : mot de passe oublié, départ.
  */
 export function Comptes({ comptes }: { comptes: CompteVue[] }) {
   const [ajout, setAjout] = useState(false);
   const [remise, setRemise] = useState<Remise | null>(null);
   const [recent, setRecent] = useState<string | null>(null);
+  const [filtre, setFiltre] = useState<Role | null>(null);
   const tries = [...comptes].sort((a, b) => Number(b.actif) - Number(a.actif) || a.nom.localeCompare(b.nom, 'fr'));
-  const actifs = comptes.filter((c) => c.actif).length;
+  const actifs = comptes.filter((c) => c.actif);
+  const parRole = (r: Role) => actifs.filter((c) => c.role === r).length;
+  const visibles = filtre ? tries.filter((c) => c.role === filtre) : tries;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
+      <section aria-labelledby="t-roles" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h3 id="t-roles" className="m-0 text-[19px] font-bold">Les quatre rôles</h3>
+          <p className="m-0 text-[15px] text-ia-doux">Chaque rôle fait tout ce que fait le précédent, plus ce qui est indiqué. Donnez à chacun le plus petit rôle qui lui suffit. Touchez un rôle pour ne voir que ses comptes.</p>
+        </div>
+        <ol className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
+          {ROLES.map((r, i) => {
+            const info = INFO_ROLES[r];
+            const choisi = filtre === r;
+            return (
+              <li key={r}>
+                <button type="button" aria-pressed={choisi} onClick={() => setFiltre(choisi ? null : r)}
+                  className={'flex h-full w-full flex-col gap-2 rounded-ia border bg-white p-4 text-left transition-shadow hover:shadow-ia ' + (choisi ? 'border-ia-marine ring-2 ring-ia-marine/20' : 'border-ia-bord')}>
+                  <span className="flex items-center justify-between gap-2">
+                    <StatusBadge ton={info.ton}>{info.libelle}</StatusBadge>
+                    <span className="text-sm text-ia-doux">{parRole(r)} compte{parRole(r) > 1 ? 's' : ''}</span>
+                  </span>
+                  <span className="text-[15px] font-semibold text-ia-titre">{info.pourQui}</span>
+                  {i > 0 && <span className="text-sm font-bold uppercase tracking-wider text-ia-doux">Tout le rôle {INFO_ROLES[ROLES[i - 1]].libelle}, plus :</span>}
+                  <ul className="m-0 flex flex-col gap-1 pl-5 text-[15px] text-ia-texte">{info.ajoute.map((a) => <li key={a}>{a}</li>)}</ul>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
       {remise && <RemiseIdentifiants r={remise} onFermer={() => setRemise(null)} />}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="m-0 text-[15px] text-ia-doux">{actifs} compte{actifs > 1 ? 's' : ''} actif{actifs > 1 ? 's' : ''}{comptes.length > actifs ? ' · ' + (comptes.length - actifs) + ' désactivé' + (comptes.length - actifs > 1 ? 's' : '') : ''}</p>
-        {!ajout && <button type="button" className="btn-secondaire" onClick={() => { setAjout(true); setRemise(null); }}>J’ajoute un utilisateur</button>}
-      </div>
+      <section aria-labelledby="t-comptes" className="carte flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h3 id="t-comptes" className="m-0 text-[19px] font-bold">{filtre ? 'Comptes ' + INFO_ROLES[filtre].libelle : 'Tous les comptes'}</h3>
+            <p className="m-0 text-[15px] text-ia-doux">{actifs.length} compte{actifs.length > 1 ? 's' : ''} actif{actifs.length > 1 ? 's' : ''}{comptes.length > actifs.length ? ' · ' + (comptes.length - actifs.length) + ' désactivé' + (comptes.length - actifs.length > 1 ? 's' : '') : ''}
+              {filtre && <> · <button type="button" className="btn-lien" onClick={() => setFiltre(null)}>Je vois tous les comptes</button></>}</p>
+          </div>
+          {!ajout && <button type="button" className="btn-secondaire" onClick={() => { setAjout(true); setRemise(null); }}>J’ajoute un utilisateur</button>}
+        </div>
 
-      {ajout && <NouvelUtilisateur onAnnuler={() => setAjout(false)} onCree={(r) => { setAjout(false); setRemise(r); setRecent(r.identifiant); }} />}
+        {ajout && <NouvelUtilisateur onAnnuler={() => setAjout(false)} onCree={(r) => { setAjout(false); setRemise(r); setRecent(r.identifiant); setFiltre(null); }} />}
 
-      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
-        {tries.map((c) => <LigneCompte key={c.id} c={c} recent={c.identifiant === recent} onRemise={setRemise} />)}
-      </ul>
+        {visibles.length === 0 ? <p className="m-0">Aucun compte avec ce rôle pour l’instant.</p> : (
+          <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2">
+            {visibles.map((c) => <LigneCompte key={c.id} c={c} recent={c.identifiant === recent} onRemise={setRemise} />)}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
@@ -149,7 +185,7 @@ function NouvelUtilisateur({ onAnnuler, onCree }: { onAnnuler: () => void; onCre
   const [nom, setNom] = useState('');
   const [identifiant, setIdentifiant] = useState('');
   const [touche, setTouche] = useState(false);
-  const [role, setRole] = useState<'utilisateur' | 'referent'>('utilisateur');
+  const [role, setRole] = useState<Role>('utilisateur');
   const [mdp, setMdp] = useState('');
   const id = touche ? identifiant : suggerer(nom);
   return (
@@ -172,12 +208,13 @@ function NouvelUtilisateur({ onAnnuler, onCree }: { onAnnuler: () => void; onCre
           <legend className="mb-3 text-sm font-bold uppercase tracking-wider text-ia-doux">2 · Ce qu’il peut faire</legend>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {ROLES.map((r) => (
-              <label key={r.v} className={'flex min-h-11 cursor-pointer gap-3 rounded-ia border bg-white p-4 ' + (role === r.v ? 'border-ia-marine ring-2 ring-ia-marine/20' : 'border-ia-bord hover:border-ia-marine/50')}>
-                <input type="radio" name="role" value={r.v} checked={role === r.v} onChange={() => setRole(r.v)} className="mt-1 h-5 w-5 flex-none accent-ia-marine" />
-                <span className="flex flex-col gap-1"><b className="text-ia-titre">{r.l}</b><span className="text-[15px] text-ia-doux">{r.d}</span></span>
+              <label key={r} className={'flex min-h-11 cursor-pointer gap-3 rounded-ia border bg-white p-4 ' + (role === r ? 'border-ia-marine ring-2 ring-ia-marine/20' : 'border-ia-bord hover:border-ia-marine/50')}>
+                <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} className="mt-1 h-5 w-5 flex-none accent-ia-marine" />
+                <span className="flex flex-col gap-1"><b className="text-ia-titre">{INFO_ROLES[r].libelle}</b><span className="text-[15px] text-ia-doux">{INFO_ROLES[r].pourQui}</span></span>
               </label>
             ))}
           </div>
+          <p className="m-0 text-[15px] text-ia-doux">Dans le doute, choisissez Utilisateur : vous pourrez changer le rôle à tout moment.</p>
         </fieldset>
         <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
           <legend className="mb-3 text-sm font-bold uppercase tracking-wider text-ia-doux">3 · Son mot de passe provisoire</legend>
@@ -205,7 +242,7 @@ function LigneCompte({ c, recent, onRemise }: { c: CompteVue; recent: boolean; o
         </div>
         <div className="flex flex-col items-end gap-1.5">
           {recent && <StatusBadge ton="ok">Nouveau</StatusBadge>}
-          <StatusBadge ton={c.role === 'referent' ? 'alerte' : 'neutre'}>{c.role === 'referent' ? 'Référent' : 'Utilisateur'}</StatusBadge>
+          <StatusBadge ton={INFO_ROLES[c.role].ton}>{INFO_ROLES[c.role].libelle}</StatusBadge>
           {!c.actif && <StatusBadge ton="ko">Désactivé</StatusBadge>}
         </div>
       </div>
@@ -227,7 +264,7 @@ function LigneCompte({ c, recent, onRemise }: { c: CompteVue; recent: boolean; o
           {cache}
           <Champ libelle="Nom affiché" nom="nom" requis defaut={c.nom} />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Champ libelle="Rôle" nom="role" requis defaut={c.role} options={ROLES.map((r) => ({ v: r.v, l: r.l }))} />
+            <Champ libelle="Rôle" nom="role" requis defaut={c.role} options={OPTIONS_ROLES} aide="Voir « Les quatre rôles » plus haut." />
             <Champ libelle="Accès" nom="actif" requis defaut={c.actif ? 'oui' : 'non'} options={[{ v: 'oui', l: 'Actif : peut se connecter' }, { v: 'non', l: 'Désactivé : ne peut plus se connecter' }]} />
           </div>
           <p className="m-0 text-[15px] text-ia-doux">Un compte n’est jamais supprimé : on le désactive, et son historique reste.</p>

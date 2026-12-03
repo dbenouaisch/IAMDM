@@ -1,19 +1,21 @@
 import ExcelJS from 'exceljs';
 import { getTableColumns } from 'drizzle-orm';
 import { getDb, schema as S } from '@/lib/serveur/db';
-import { sessionValide } from '@/lib/serveur/session';
-import { TABLES_EXPORT } from '@/lib/serveur/tables-export';
+import { sessionAuMoins } from '@/lib/serveur/session';
+import { tablesPour } from '@/lib/serveur/tables-export';
 import { aujourdhui, enCode } from '@/lib/regles';
 export const dynamic = 'force-dynamic';
 
-/** Export Excel (référent) : les tables cochées (?table=personne&table=boutique) ou tout (?table=tout), un onglet par table + un « Lisez-moi ». */
+/** Export Excel (référent ; comptes et connexions pour l'administrateur) : les tables cochées (?table=personne&table=boutique) ou tout (?table=tout), un onglet par table + un « Lisez-moi ». */
 export async function GET(req: Request) {
-  const s = await sessionValide();
-  if (s?.role !== 'referent') return new Response('Réservé au référent.', { status: 403 });
+  const s = await sessionAuMoins('referent');
+  if (!s) return new Response('Réservé au référent.', { status: 403 });
+  // Comptes et connexions : seulement pour l'administrateur, même demandés dans l'adresse.
+  const permises = tablesPour(s.role === 'administrateur');
   const choix = new URL(req.url).searchParams.getAll('table');
-  const tables = choix.includes('tout') ? TABLES_EXPORT : TABLES_EXPORT.filter((t) => choix.includes(t.cle));
+  const tables = choix.includes('tout') ? permises : permises.filter((t) => choix.includes(t.cle));
   if (!tables.length) return new Response('Cochez au moins une table à exporter.', { status: 400 });
-  const tout = tables.length === TABLES_EXPORT.length;
+  const tout = tables.length === permises.length;
 
   const db = getDb();
   const wb = new ExcelJS.Workbook();

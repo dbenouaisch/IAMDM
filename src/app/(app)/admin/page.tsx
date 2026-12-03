@@ -5,7 +5,8 @@ import { CollapsibleCard } from '@/components/ui/CollapsibleCard';
 import { Onglets } from '@/components/ui/Onglets';
 import { StatusBadge, type Ton } from '@/components/ui/StatusBadge';
 import { ImportExcel, ListeCodes, Comptes, ExportDonnees } from '@/components/formulaires/Admin';
-import { TABLES_EXPORT, GROUPES } from '@/lib/serveur/tables-export';
+import { GROUPES, tablesPour } from '@/lib/serveur/tables-export';
+import { peut } from '@/lib/roles';
 import { exigerSession } from '@/lib/serveur/session';
 import { chargerReseau, derniersChangements } from '@/lib/serveur/lecture';
 import { getDb, schema as S } from '@/lib/serveur/db';
@@ -15,31 +16,34 @@ import { dateFr, dateIso } from '@/lib/regles';
 export const metadata = { title: 'Administration' };
 const DOMAINES: [string, string][] = [['fonction', 'Fonctions (métier)'], ['role', 'Rôles dans un centre'], ['statut_centre', 'Statuts d’un centre'], ['statut_societe', 'Statuts d’une société'], ['statut_personne', 'Statuts d’une personne'], ['type_contrat', 'Types de contrat']];
 
-/** Un onglet = un moment de l'histoire du référent : au quotidien, de temps en temps, en cas de doute. */
+/** Un onglet = un moment de la vie du référentiel : au quotidien, de temps en temps, en cas de doute. */
 const ONGLETS = [
-  { id: 'acces', quand: 'Au quotidien', libelle: 'Accès', titre: 'Gérer les accès', phrase: 'Qui peut se connecter, avec quel rôle. On ajoute une personne qui arrive, on redonne un mot de passe oublié, on désactive un compte au départ.' },
+  { id: 'acces', quand: 'Au quotidien', libelle: 'Accès', titre: 'Gérer les accès', phrase: 'Qui peut se connecter, et pour quoi faire. On ajoute une personne qui arrive, on change son rôle, on redonne un mot de passe oublié, on désactive un compte au départ.', admin: true },
   { id: 'donnees', quand: 'De temps en temps', libelle: 'Données', titre: 'Faire évoluer les données', phrase: 'Sortir les données dans Excel, mettre à jour beaucoup de centres d’un coup, ajuster les valeurs proposées dans les fiches.' },
-  { id: 'controle', quand: 'En cas de doute', libelle: 'Contrôle', titre: 'Contrôler et protéger', phrase: 'Voir qui s’est connecté, retrouver qui a changé quoi, et garder une copie des données.' },
+  { id: 'controle', quand: 'En cas de doute', libelle: 'Contrôle', titre: 'Contrôler et protéger', phrase: 'Retrouver qui a changé quoi, voir qui s’est connecté, et garder une copie des données.' },
 ] as const;
 type IdOnglet = (typeof ONGLETS)[number]['id'];
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
   const s = await exigerSession('referent');
+  const admin = peut(s.role, 'administrateur');
+  const permis = ONGLETS.filter((x) => admin || !('admin' in x));
   const demande = (await searchParams).onglet;
-  const o = ONGLETS.find((x) => x.id === demande) ?? ONGLETS[0];
-  const [journal, comptes, connexions] = await Promise.all([derniersChangements(15), getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom), dernieresConnexions(20)]);
+  const o = permis.find((x) => x.id === demande) ?? permis[0];
+  const [journal, comptes, connexions] = await Promise.all([derniersChangements(15),
+    admin ? getDb().select().from(S.utilisateur).orderBy(S.utilisateur.nom) : [], admin ? dernieresConnexions(20) : null]);
   const actifs = comptes.filter((c) => c.actif);
   const dernier = journal[0];
   return (
     <>
-      <PageHeader surTitre="Administration · réservé au référent" titre="Les réglages du référentiel" phrase="Qui a accès, comment les données évoluent, et ce qui les protège. Les autres utilisateurs ne voient pas cette page." recherche={false}
+      <PageHeader surTitre={'Administration · ' + (admin ? 'administrateur' : 'référent')} titre="Les réglages du référentiel" phrase={admin ? 'Qui a accès, comment les données évoluent, et ce qui les protège.' : 'Faire évoluer les données et retrouver qui a changé quoi. Les comptes restent gérés par l’administrateur.'} recherche={false}
         chiffres={<>
-        <KpiCard label="Comptes actifs" value={actifs.length} hint={'dont ' + actifs.filter((c) => c.role === 'referent').length + ' référent(s)'} />
+        {admin && <KpiCard label="Comptes actifs" value={actifs.length} hint={'dont ' + actifs.filter((c) => c.role === 'administrateur').length + ' administrateur(s)'} />}
         <KpiCard label="Dernier changement" value={dernier ? depuis(dernier.le) : '—'} hint={dernier ? 'le ' + dateFr(dateIso(dernier.le)) + ', par ' + dernier.auteur.replace(/ \(.*\)$/, '') : 'Aucun changement pour l’instant'} />
-        <KpiCard label="Connexions refusées" value={connexions.echecs24h} hint={connexions.echecs24h ? 'Ces dernières 24 h · voir l’onglet Contrôle' : 'Aucune ces dernières 24 h'} />
+        {connexions && <KpiCard label="Connexions refusées" value={connexions.echecs24h} hint={connexions.echecs24h ? 'Ces dernières 24 h · voir l’onglet Contrôle' : 'Aucune ces dernières 24 h'} />}
         </>} />
 
-      <Onglets base="/admin" actif={o.id} onglets={ONGLETS.map(({ id, libelle, quand }) => ({ id, libelle, quand }))} />
+      <Onglets base="/admin" actif={o.id} onglets={permis.map(({ id, libelle, quand }) => ({ id, libelle, quand }))} />
 
       <section aria-labelledby="t-onglet" className="flex flex-col gap-5">
         <div className="flex flex-col gap-1 border-l-4 border-ia-orange pl-4">
@@ -47,28 +51,29 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <h2 id="t-onglet" className="m-0 text-[26px] font-bold">{o.titre}</h2>
           <p className="m-0 max-w-[75ch] text-ia-doux">{o.phrase}</p>
         </div>
-        {await Contenu({ id: o.id, moi: s.id, comptes, journal, connexions })}
+        {await Contenu({ id: o.id, moi: s.id, admin, comptes, journal, connexions })}
       </section>
     </>
   );
 }
 
-async function Contenu({ id, moi, comptes, journal, connexions }: {
-  id: IdOnglet; moi: number; comptes: (typeof S.utilisateur.$inferSelect)[];
-  journal: Awaited<ReturnType<typeof derniersChangements>>; connexions: Awaited<ReturnType<typeof dernieresConnexions>>;
+async function Contenu({ id, moi, admin, comptes, journal, connexions }: {
+  id: IdOnglet; moi: number; admin: boolean; comptes: (typeof S.utilisateur.$inferSelect)[];
+  journal: Awaited<ReturnType<typeof derniersChangements>>; connexions: Awaited<ReturnType<typeof dernieresConnexions>> | null;
 }) {
   if (id === 'acces') {
-    return <div className="carte"><Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === moi }))} /></div>;
+    return <Comptes comptes={comptes.map((c) => ({ id: c.id, identifiant: c.identifiant, nom: c.nom, role: c.role, actif: c.actif, moi: c.id === moi }))} />;
   }
 
   if (id === 'donnees') {
     const db = getDb();
-    const [r, ...comptages] = await Promise.all([chargerReseau(), ...TABLES_EXPORT.map((t) => db.select({ n: count() }).from(S[t.cle]))]);
-    const lignes = Object.fromEntries(TABLES_EXPORT.map((t, i) => [t.cle, comptages[i][0].n]));
+    const tables = tablesPour(admin);
+    const [r, ...comptages] = await Promise.all([chargerReseau(), ...tables.map((t) => db.select({ n: count() }).from(S[t.cle]))]);
+    const lignes = Object.fromEntries(tables.map((t, i) => [t.cle, comptages[i][0].n]));
     return (
       <>
         <Bloc titre="Exporter les données" phrase="Cochez ce que vous voulez sortir dans Excel. Chaque table est expliquée ; le fichier reprend ces explications.">
-          <ExportDonnees tables={TABLES_EXPORT} groupes={GROUPES} lignes={lignes} />
+          <ExportDonnees tables={tables} groupes={GROUPES} lignes={lignes} />
         </Bloc>
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 lg:grid-cols-2">
           <CollapsibleCard entete={<EnteteBloc titre="Mise à jour par fichier Excel" phrase="Pour modifier beaucoup de centres d’un coup. Rien n’est enregistré avant votre confirmation." />} detail={<ImportExcel />} />
@@ -82,14 +87,14 @@ async function Contenu({ id, moi, comptes, journal, connexions }: {
   return (
     <>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <Bloc titre="Connexions récentes" phrase="Les 20 dernières tentatives. Après 5 essais ratés, le compte est mis en attente 15 minutes.">
+        {connexions && <Bloc titre="Connexions récentes" phrase="Les 20 dernières tentatives. Après 5 essais ratés, le compte est mis en attente 15 minutes.">
           {connexions.liste.length === 0 ? <p className="m-0">Aucune connexion notée pour l’instant.</p> : (
             <Lignes>{connexions.liste.map((c, i) => {
               const [ton, l] = ISSUE[c.reussie ? 'ok' : c.motif ?? 'mot_de_passe'] ?? ISSUE.mot_de_passe;
               return <Ligne key={i} titre={c.nom ?? c.identifiant} detail={heureFr(c.le) + (c.ip ? ' · adresse ' + c.ip : '')} badge={<StatusBadge ton={ton}>{l}</StatusBadge>} />;
             })}</Lignes>
           )}
-        </Bloc>
+        </Bloc>}
         <Bloc titre="Historique des changements" phrase="Les 15 derniers changements. L’ancienne valeur est toujours gardée ; tout l’historique s’exporte depuis l’onglet Données.">
           {journal.length === 0 ? <p className="m-0">Aucun changement pour l’instant.</p> : (
             <Lignes>{journal.map((j, i) => (
@@ -98,10 +103,10 @@ async function Contenu({ id, moi, comptes, journal, connexions }: {
           )}
         </Bloc>
       </div>
-      <div className="carte sm:flex-row sm:items-center sm:justify-between">
+      {admin && <div className="carte sm:flex-row sm:items-center sm:justify-between">
         <EnteteBloc titre="Sauvegarde" phrase="Une copie complète est faite chaque nuit sur le serveur et gardée 14 jours. Vous pouvez aussi télécharger une copie technique complète (fichier JSON)." />
         <a href="/api/export" className="btn-secondaire shrink-0 self-start sm:self-center">Je télécharge une sauvegarde</a>
-      </div>
+      </div>}
     </>
   );
 }
