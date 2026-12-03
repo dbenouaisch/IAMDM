@@ -113,6 +113,7 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
   const [filtre, setFiltre] = useState<number | 'tous' | 'inconnue'>('tous');
   const [jours, setJours] = useState(String(PURGE_DEFAUT));
   const [aPurger, setAPurger] = useState<{ jours: number; n: number } | null>(null);
+  const [aRenouveler, setARenouveler] = useState<AccesVue | null>(null);
 
   const suite = (r: A.Resultat) => { if (r.ok) { setMessage(r.message); router.refresh(); } else setRefus(r.refus); };
   const creer = () => lancer(async () => {
@@ -123,6 +124,13 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
   const basculer = (a: AccesVue) => lancer(async () => {
     const fd = new FormData(); fd.set('id', String(a.id)); fd.set('actif', a.actif ? 'non' : 'oui');
     suite(await A.changerEtatAccesExterne(null, fd));
+  });
+  const renouveler = () => lancer(async () => {
+    const a = aRenouveler; if (!a) return;
+    setARenouveler(null);
+    const fd = new FormData(); fd.set('id', String(a.id));
+    const r = await A.renouvelerCleAccesExterne(null, fd);
+    if (r.ok && r.cle) { const n = r.nom ?? a.nom; garder([...gardees.filter((g) => g.nom !== n), { nom: n, cle: r.cle }]); setOuverte(n); setMessage(r.message); router.refresh(); } else if (!r.ok) setRefus(r.refus);
   });
   const preparerPurge = () => lancer(async () => {
     const n = Number(jours.trim() || NaN);
@@ -172,7 +180,7 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
                 </div>
                 <div className="flex flex-col gap-2 rounded-ia bg-white p-4">
                   <b>Où est gardée cette clé ?</b>
-                  <span className="text-ia-doux">Seulement dans cet onglet de votre navigateur, jusqu’à ce que vous le fermiez. Le référentiel, lui, ne la garde pas : une fois effacée d’ici, elle ne pourra plus être affichée. Si elle est perdue, coupez cet accès et créez-en un autre.</span>
+                  <span className="text-ia-doux">Seulement dans cet onglet de votre navigateur, jusqu’à ce que vous le fermiez. Le référentiel, lui, ne la garde pas : une fois effacée d’ici, elle ne pourra plus être affichée. Plus tard, « Je renouvelle la clé » en donne une nouvelle.</span>
                   <button type="button" className="btn-lien self-start" onClick={() => { garder(gardees.filter((x) => x.nom !== g.nom)); setOuverte(null); }}>J’ai fini, j’efface la clé de cet écran</button>
                 </div>
               </div>
@@ -182,7 +190,7 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
       })}
 
       <div className="carte gap-4">
-        <EnteteBloc titre="Les outils branchés" phrase="Un accès par outil. Chaque accès lit tout le référentiel, sans jamais pouvoir le modifier. Un accès coupé est refusé tout de suite." />
+        <EnteteBloc titre="Les outils branchés" phrase="Un accès par outil. Chaque accès lit tout le référentiel, sans jamais pouvoir le modifier. Un accès coupé est refusé tout de suite. Pour rebrancher un outil plus tard, ou si la clé est perdue : « Je renouvelle la clé »." />
         <div className="border-t border-ia-gris pt-4">
           {acces.length === 0 ? <p className="m-0">Aucun outil n’est branché pour l’instant.</p> : (
             <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
@@ -191,6 +199,7 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
                   <span className="flex min-w-0 flex-col"><span className="font-semibold">{a.nom}</span><span className="text-sm text-ia-doux">Clé <span className="font-mono">{a.prefixe}…</span> · {a.vu}</span></span>
                   <span className="flex flex-wrap items-center gap-3">
                     <StatusBadge ton={a.actif ? 'ok' : 'ko'}>{a.actif ? 'Actif' : 'Coupé'}</StatusBadge>
+                    <button type="button" className="btn-secondaire" disabled={enCours} onClick={() => { setMessage(null); setARenouveler(a); }}>Je renouvelle la clé</button>
                     <button type="button" className="btn-secondaire" disabled={enCours} onClick={() => basculer(a)}>{a.actif ? 'Je coupe cet accès' : 'Je réactive cet accès'}</button>
                   </span>
                 </li>
@@ -225,7 +234,7 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
               ))}
             </dl>
             <p className="m-0">L’outil envoie sa clé à chaque appel, dans l’en-tête <span className="break-all font-mono">Authorization: Bearer {CLE}</span>. La clé est donnée une seule fois, à la création de l’accès.</p>
-            <div className="flex flex-col gap-3"><div className="flex flex-col gap-1"><b>Pas-à-pas, outil par outil</b><span className="text-ia-doux">La clé n’est plus affichée ici : là où vous lisez « {CLE} », mettez la clé copiée à la création de l’accès.</span></div><Guides base={doc.base} cle={CLE} /></div>
+            <div className="flex flex-col gap-3"><div className="flex flex-col gap-1"><b>Pas-à-pas, outil par outil</b><span className="text-ia-doux">La clé n’est plus affichée ici : là où vous lisez « {CLE} », mettez la clé copiée à la création. Clé perdue : « Je renouvelle la clé » sur l’accès, plus haut, rouvre ces pas-à-pas avec une clé neuve déjà dedans.</span></div><Guides base={doc.base} cle={CLE} /></div>
             <div className="flex flex-col gap-2">
               <b>Ce qu’un logiciel peut lire (API)</b>
               <ul className="m-0 flex list-none flex-col divide-y divide-ia-bord p-0">
@@ -279,9 +288,29 @@ export function AccesExternes({ acces, appels, doc }: { acces: AccesVue[]; appel
         </form>
       </div>
 
+      {aRenouveler && <Question titre={'Renouveler la clé de « ' + aRenouveler.nom + ' » ?'} oui="Je renouvelle la clé" onOui={renouveler} onNon={() => setARenouveler(null)}
+        texte={'Une nouvelle clé va s’afficher, avec les pas-à-pas déjà remplis. L’ancienne clé (' + aRenouveler.prefixe + '…) cessera de fonctionner tout de suite : l’outil qui l’utilise devra être rebranché avec la nouvelle.' + (aRenouveler.actif ? '' : ' Cet accès est coupé : la nouvelle clé ne marchera qu’après « Je réactive cet accès ».')} />}
       {aPurger && <Confirmation n={aPurger.n} jours={aPurger.jours} onOui={purger} onNon={() => setAPurger(null)} />}
       {refus && <Dialogue titre="Ce n’est pas encore enregistré" raison={refus} onFermer={() => setRefus(null)} />}
     </>
+  );
+}
+
+/** Une question à confirmer avant une action qui ne se défait pas (renouveler une clé). */
+function Question({ titre, texte, oui, onOui, onNon }: { titre: string; texte: string; oui: string; onOui: () => void; onNon: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  return (
+    <dialog ref={ref} onClose={onNon} aria-labelledby="dlg-question" className="m-auto w-[min(520px,calc(100%-32px))] rounded-hero border-0 p-0 shadow-ia backdrop:bg-ia-titre/40">
+      <div className="flex flex-col gap-4 border-t-4 border-ia-orange p-6">
+        <h2 id="dlg-question" className="m-0 text-[22px] font-bold">{titre}</h2>
+        <p className="m-0 text-ia-titre">{texte}</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="button" className="btn-principal" onClick={onOui}>{oui}</button>
+          <button type="button" className="btn-lien" autoFocus onClick={() => ref.current?.close()}>J’annule</button>
+        </div>
+      </div>
+    </dialog>
   );
 }
 

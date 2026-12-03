@@ -86,4 +86,19 @@ d('accès externes sur une vraie base', () => {
     await A.noterAppel({ idAcces: null, porte: 'api', cible: '/centres', statut: 200, ip: '9.9.9.9' });
     expect((await q(`SELECT count(*)::int n FROM appel_externe`))[0].n).toBe(A.FREIN_REFUS.max + 2);
   });
+
+  it('renouveler la clé : nouvelle clé acceptée, ancienne refusée, état gardé, journal sans clé', async () => {
+    const a = await A.creerAcces('test', 'Renouvelé');
+    const n = await A.renouvelerCle('test', a.id);
+    expect(n.nom).toBe('Renouvelé'); expect(n.cle).not.toBe(a.cle); expect(n.cle).toMatch(/^mdm_/);
+    expect(await A.verifierCle(req(a.cle))).toBeNull();
+    expect(await A.verifierCle(req(n.cle))).toEqual({ id: a.id, nom: 'Renouvelé' });
+    const [j] = await q(`SELECT avant::text a, apres::text b FROM journal WHERE geste='renouveler_cle'`);
+    for (const x of [a.cle, n.cle, A.empreinteDe(a.cle), A.empreinteDe(n.cle)]) { expect(j.a).not.toContain(x); expect(j.b).not.toContain(x); }
+    expect(j.b).toContain(n.cle.slice(0, 8));
+    await A.changerEtatAcces('test', a.id, false);
+    const c = await A.renouvelerCle('test', a.id);
+    expect(await A.verifierCle(req(c.cle))).toBeNull();
+    await expect(A.renouvelerCle('test', 999999)).rejects.toThrow(/introuvable/);
+  });
 });

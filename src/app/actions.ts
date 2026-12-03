@@ -224,6 +224,17 @@ export async function creerAccesExterne(_: unknown, fd: FormData): Promise<Resul
   }, ['/admin']);
   return r.ok && cree ? { ...r, ...(cree as { cle: string; nom: string }) } : r;
 }
+/** Nouvelle clé pour un accès existant : l'ancienne cesse de fonctionner. */
+export async function renouvelerCleAccesExterne(_: unknown, fd: FormData): Promise<Resultat & { cle?: string; nom?: string }> {
+  const s = await exigerSession('administrateur');
+  let r2: { cle: string; nom: string; actif: boolean } | null = null;
+  const r = await executer(async () => {
+    const v = lire(z.object({ id: ident }), fd);
+    r2 = await X.renouvelerCle(auteurDe(s), v.id);
+    return { message: 'La clé de « ' + r2.nom + ' » est renouvelée. L’ancienne ne fonctionne plus : rebranchez l’outil avec la nouvelle.' };
+  }, ['/admin']);
+  return r.ok && r2 ? { ...r, cle: (r2 as { cle: string }).cle, nom: (r2 as { nom: string }).nom } : r;
+}
 export async function changerEtatAccesExterne(_: unknown, fd: FormData): Promise<Resultat> {
   const s = await exigerSession('administrateur');
   return executer(async () => {

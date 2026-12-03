@@ -53,6 +53,21 @@ export async function changerEtatAcces(auteur: Auteur, id: number, actif: boolea
   });
 }
 
+/**
+ * Donne une nouvelle clé à un accès (clé perdue, ou outil à rebrancher plus tard). L'ancienne est refusée tout de suite.
+ * L'accès garde son nom, son état (actif ou coupé) et son historique. Comme à la création, la clé n'est rendue qu'une fois.
+ */
+export async function renouvelerCle(auteur: Auteur, id: number) {
+  const cle = genererCle();
+  return getDb().transaction(async (tx) => {
+    const [a] = await tx.select().from(S.accesExterne).where(eq(S.accesExterne.id, id)).for('update');
+    if (!a) throw new Refus('Cet accès est introuvable. Rechargez la page.');
+    const [b] = await tx.update(S.accesExterne).set({ empreinte: empreinteDe(cle), prefixe: cle.slice(0, 8), modifiePar: auteur }).where(eq(S.accesExterne.id, id)).returning();
+    await journaliser(tx, auteur, 'acces_externe', a.nom, 'modification', 'renouveler_cle', trace(a), trace(b));
+    return { id: b.id, nom: b.nom, cle, actif: b.actif };
+  });
+}
+
 /** L'accès qui porte cette clé, s'il est actif. Note la dernière utilisation, au plus une fois par minute. */
 export async function verifierCle(req: Request): Promise<{ id: number; nom: string } | null> {
   const cle = lireBearer(req.headers.get('authorization'));
